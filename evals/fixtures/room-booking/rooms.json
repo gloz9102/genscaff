@@ -1,0 +1,12 @@
+{
+  "product": "여울 작업실",
+  "date": "2027-01-16",
+  "hours_per_booking": 1,
+  "currency": "KRW",
+  "rooms": [
+    {"name": "나무방", "capacity": 4, "price": 12000, "slots": {"10:00": "available", "13:00": "booked", "15:00": "available"}},
+    {"name": "돌방", "capacity": 2, "price": 8000, "slots": {"10:00": "booked", "13:00": "available", "15:00": "available"}},
+    {"name": "흙방", "capacity": 8, "price": 24000, "slots": {"10:00": "available", "13:00": "available", "15:00": "booked"}}
+  ],
+  "demo_notice": "작업실 예약 연습 화면입니다. 실제 예약이나 결제는 발생하지 않습니다."
+}

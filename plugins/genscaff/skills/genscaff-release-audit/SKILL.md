@@ -22,7 +22,7 @@ Read `references/aggressive-hard-gate.md`, `references/quality-report-schema.md`
 
 1. Establish the product contract and inspect source/runtime scope.
 2. Exercise `primary-start → primary-feedback → primary-terminal → primary-recovery` at desktop and mobile.
-3. Test every visible control and reconcile runtime inventory with the report.
+3. Test every visible control in its applicable viewport and state. Reconcile each browser inventory with the report.
 4. For every asynchronous boundary, verify the loading contract record, wait-avoidance decision, continuity or progressive result, freshness cue, failure recovery, and relevant user control. A spinner, skeleton, boolean claim, or static source inspection alone is insufficient.
 5. Verify console, overflow, keyboard, visible/unobscured focus, content integrity, and applicable accessibility automation.
 6. Run Lighthouse as a laboratory diagnostic, not proof of user experience or accessibility.
@@ -31,9 +31,13 @@ Read `references/aggressive-hard-gate.md`, `references/quality-report-schema.md`
 
 ```bash
 npm ci --omit=dev --prefix <skill-dir>/scripts
+npm exec --prefix <skill-dir>/scripts -- playwright install chromium
 python <skill-dir>/scripts/quality_gate.py --init <report.json> --profile strict
+node <skill-dir>/scripts/live_audit.js --config <live-config.json>
 python <skill-dir>/scripts/quality_gate.py --report <report.json> --allow-active-browser-audit
 python <skill-dir>/scripts/quality_gate.py --report <report.json> --allow-active-browser-audit --execute-approved-commands
 ```
+
+After approval, collect the reviewed browser evidence with the bundled runner. Use the eight primary PNGs from one `output_dir/<run_id>` directory in the capture manifest. Final validation creates a separate run and checks the transitions again. On hosts with Chrome already installed, a single `executable_path`, `chrome_path`, or `CHROME_PATH` can select the executable for both auditors.
 
 Schema v3 and v4 Strict reports remain supported. Finish only when the validator passes and reviewer provenance is valid. Missing browser runtime blocks browser evidence; missing Lighthouse blocks only its audit. Report commands, evidence, skipped checks, limitations, and any `COMMAND_EXECUTION_SKIPPED_UNTRUSTED` result.

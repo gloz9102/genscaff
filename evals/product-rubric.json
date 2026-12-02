@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "hard_gates": [
+    "requirements_complete",
+    "primary_flow_works",
+    "information_behavior_preserved",
+    "no_undisclosed_dead_controls",
+    "critical_keyboard_path_works"
+  ],
+  "dimensions": [
+    "functional_completeness",
+    "efficiency",
+    "visual_hierarchy",
+    "product_specificity",
+    "typography_and_legibility",
+    "responsive_composition",
+    "keyboard_focus_completeness",
+    "state_coverage"
+  ],
+  "score_range": [0, 5],
+  "human_review_pair_fraction": 0.2
+}

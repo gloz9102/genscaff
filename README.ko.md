@@ -6,6 +6,8 @@
 
 Genscaff는 브라우저 프런트엔드를 만들고 개선하며 검증하는 Codex 플러그인입니다. 명시적으로 호출하면 요구사항을 반응형 UI와 실제 작동하는 상호작용으로 구현합니다.
 
+**2.6.0 변경점.** Standard는 같은 콘텐츠와 조작으로 두 레이아웃을 비교합니다. 작품이나 재질을 보고 고르는 목록에서는 실제 썸네일 크기로 품목을 구별할 수 있는지, 이미지가 늦게 뜨거나 깨져도 모바일 가격과 선택 버튼이 제자리에 있는지 확인합니다. [버전 이력](docs/version-history.ko.md#260) · [썸네일 예시](plugins/genscaff/skills/genscaff/assets/calibration/item-thumbnails.webp)
+
 ## 주요 원칙
 
 - 사용자 요구와 기존 디자인 시스템을 우선합니다.
@@ -22,7 +24,11 @@ codex plugin marketplace add gloz9102/genscaff --ref main
 codex plugin add genscaff@genscaff-public
 ```
 
+2.6.0을 지정해 설치하려면 첫 번째 명령에서 `--ref v2.6.0`을 사용합니다.
+
 Codex를 다시 시작하거나 새 작업을 열어 주세요. 두 스킬 모두 암묵적으로 호출되지 않습니다.
+
+이 소스로 빌드한 ZIP에는 로컬 마켓이 들어 있습니다. 압축을 풀고 `.agents/plugins/marketplace.json`이 있는 디렉터리를 등록합니다. [ZIP 설치 방법](docs/development.ko.md#배포-패키지)
 
 ## 사용법
 

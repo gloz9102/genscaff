@@ -1,0 +1,12 @@
+{
+  "name": "종이결 활판공방",
+  "place": "인천 배다리",
+  "description": "금속 활자에 잉크를 입히고 프레스로 눌러 한 장씩 찍는 인쇄 수업입니다.",
+  "currency": "KRW",
+  "sessions": [
+    {"title": "한 글자 장서표", "date": "2027-02-13", "time": "11:00", "fee": 18000, "material": "미색 비코팅지", "availability": "신청 가능"},
+    {"title": "두 색 엽서", "date": "2027-02-13", "time": "14:00", "fee": 28000, "material": "백색 면지", "availability": "마감"},
+    {"title": "시 한 줄 포스터", "date": "2027-02-14", "time": "15:00", "fee": 32000, "material": "재생 크라프트지", "availability": "신청 가능"}
+  ],
+  "plan_note": "가상 공방의 방문 계획을 이 기기에 저장합니다. 수업을 신청하거나 결제하지 않습니다."
+}

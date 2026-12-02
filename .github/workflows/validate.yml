@@ -55,27 +55,39 @@ jobs:
       - name: Check bundled Node syntax
         working-directory: plugins/genscaff/skills/genscaff-release-audit/scripts
         run: |
-          node --check runtime_probe.js
-          node --check live_audit.js
-          node --check lighthouse_audit.js
-
-      - name: Smoke-test marketplace installation
-        shell: bash
-        run: |
-          export CODEX_HOME="$RUNNER_TEMP/genscaff-codex-home"
-          mkdir -p "$CODEX_HOME"
-          codex plugin marketplace add "$GITHUB_WORKSPACE" --json
-          codex plugin add genscaff@genscaff-public --json
-          test -f "$CODEX_HOME/plugins/cache/genscaff-public/genscaff/2.5.0/skills/genscaff/SKILL.md"
-          test -f "$CODEX_HOME/plugins/cache/genscaff-public/genscaff/2.5.0/skills/genscaff-release-audit/SKILL.md"
-          grep -R "allow_implicit_invocation: false" "$CODEX_HOME/plugins/cache/genscaff-public/genscaff/2.5.0/skills" | grep -q genscaff-release-audit
+          for script in *.js; do
+            node --check "$script"
+          done
 
       - name: Run release-audit regression tests
         working-directory: plugins/genscaff/skills/genscaff-release-audit/scripts
-        run: python test_quality_gate.py
+        run: python -m unittest discover -p "test_*.py"
 
       - name: Build installable archive
-        run: python tools/package_skill.py
+        id: package
+        run: |
+          python tools/package_skill.py --revision "$GITHUB_SHA"
+          version=$(unzip -p dist/genscaff-plugin.zip plugins/genscaff/.codex-plugin/plugin.json | jq -er .version)
+          (cd dist && sha256sum --check genscaff-plugin.zip.sha256 "genscaff-eval-v$version.zip.sha256")
+          test -s "dist/genscaff-eval-v$version-summary.json"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke-test marketplace installation
+        shell: bash
+        env:
+          CODEX_HOME: ${{ runner.temp }}/genscaff-codex-home
+          PLUGIN_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          mkdir -p "$CODEX_HOME"
+          marketplace="$RUNNER_TEMP/genscaff-marketplace"
+          unzip -q dist/genscaff-plugin.zip -d "$marketplace"
+          codex plugin marketplace add "$marketplace" --json
+          codex plugin add genscaff@genscaff-public --json
+          skills="$CODEX_HOME/plugins/cache/genscaff-public/genscaff/$PLUGIN_VERSION/skills"
+          for skill in genscaff genscaff-release-audit; do
+            test -f "$skills/$skill/SKILL.md"
+            grep -Fq "allow_implicit_invocation: false" "$skills/$skill/agents/openai.yaml"
+          done
 
       - name: Check whitespace
         run: git diff --check
@@ -83,9 +95,10 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: genscaff-v2-packages
+          if-no-files-found: error
           path: |
             dist/genscaff-plugin.zip
             dist/genscaff-plugin.zip.sha256
-            dist/genscaff-eval-v2.5.0.zip
-            dist/genscaff-eval-v2.5.0.zip.sha256
-            dist/genscaff-eval-v2.5.0-summary.json
+            dist/genscaff-eval-v${{ steps.package.outputs.version }}.zip
+            dist/genscaff-eval-v${{ steps.package.outputs.version }}.zip.sha256
+            dist/genscaff-eval-v${{ steps.package.outputs.version }}-summary.json

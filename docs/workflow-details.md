@@ -4,9 +4,9 @@
 
 Detailed design selection, preservation, classification, evidence, and runtime guidance.
 
-## Retained workflow: design exploration and preservation
+## Design exploration and preservation
 
-These workflows are included in v2.2.5.
+In 2.6.0, both candidates use the same product data, copy, source images, actions and starting state. Compare the same decision at the same desktop and mobile sizes. [Rendered examples](../examples/uiux-calibration/README.md)
 
 - Open-direction new surfaces and major redesigns default to two comparable representative-screen candidates followed by user selection. Users can choose a single direction or explicitly delegate selection. Quick fixes, locked reproduction, and composition-settled extensions skip comparison.
 - Preservation covers required visible information, accessible names, meaningful order, and action outcomes; unchanged HTML alone is insufficient. Reference principles are traced from observed source to implementation and rendered evidence.
@@ -21,6 +21,8 @@ $genscaff Compare two directions and choose for me.  # Explicitly delegate selec
 Without explicit delegation, selection waits for the user before expanding the chosen direction. Missing browser access retains two comparable, clearly unverified direction descriptions and available source work; it does not silently select one or claim rendered evidence.
 
 See the [exploration workflow](../plugins/genscaff/skills/genscaff/references/design-exploration.md), [preservation contract](../plugins/genscaff/skills/genscaff/references/visual-target-template.md), and [reference trace requirements](../plugins/genscaff/skills/genscaff/references/reference-intent.md). The [evaluation protocol and quick-check findings](../evals/design-preservation.md) distinguish observed behavior from untested requirements.
+
+When appearance determines the choice, hide labels and inspect two similar items at their displayed thumbnail size. Identify what distinguishes the subject and its material or technique. At the same mobile widths and scroll position, compare the price and selection button against the original list with images pending, decoded and unavailable. [Item imagery checks](../plugins/genscaff/skills/genscaff/references/ui-craft-guidelines.md#recognizable-item-imagery)
 
 ## Current frontend workflow
 

@@ -32,6 +32,12 @@ def resolve_path(value: Any, base_dir: Path, path: str, errors: list[str]) -> Pa
         return None
 
 
+def resolve_audit_root(value: Any, base_dir: Path, path: str, errors: list[str]) -> Path | None:
+    if value == ".":
+        return base_dir.resolve()
+    return resolve_path(value, base_dir, path, errors)
+
+
 def path_is_within(candidate: Path, root: Path) -> bool:
     try:
         candidate.resolve().relative_to(root.resolve())

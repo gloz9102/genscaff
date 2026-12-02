@@ -1,14 +1,14 @@
 # Product and Design Contract
 
-Complete this compact contract once before broad or new UI. Keep entries testable and omit optional fields only when irrelevant. Update the same entries with implementation and evidence; reviews and completion reports refer to them instead of copying the contract. For a new project, derive invariants from the brief rather than inventing a baseline.
+Complete one contract before broad or new UI. Keep relevant entries testable and update them with implementation and evidence. Use the brief as the baseline for a new project.
 
 ```markdown
 ## Product
-- Target user / primary job / success outcome:
+- Target user / starting state / primary job / observable result:
 - Domain objects and vocabulary:
 - Primary CTA / secondary actions:
 - Required decisions / actions to success / safe defaults:
-- Use context / task priority / facts needed before the next action or reading decision:
+- Use context / facts needed before acting or reading further:
 - Failure or recovery when applicable:
 
 ## Reference
@@ -34,19 +34,17 @@ Complete this compact contract once before broad or new UI. Keep entries testabl
 
 ## Exploration (only when applicable)
 - Two-candidate comparison (default) / user-selected single direction / inapplicable reason:
-- Representative screen / shared content, data, state, assets, desktop and mobile viewports:
-- Candidate A / B: information hierarchy and composition rationale within existing craft rules:
-- Differences beyond color / comparable evidence / requirement failures:
-- User selection or explicit delegation / selected direction and rationale / pending decision:
+- Representative region / shared content, data, actions, state, media, and desktop/mobile viewports:
+- A and B hypotheses / source and captures with stage / observed tradeoffs, failures, and limitations:
+- User selection, explicit delegation and rationale, or pending decision:
 
 ## Visual system
-- Surface mode / dominant idea / focal point / information density:
-- Product-specific visual signature:
-- Composition choice and product rationale / familiar conventions retained:
+- Composition and focal point / role-specific density / familiar conventions retained:
+- Product-specific visual signature and rationale:
 - Typography / spacing / color roles:
 - Korean and fallback font behavior / icon consistency / numeric alignment:
 - Radius / elevation strategy:
-- Image or media strategy:
+- Image or media role and responsive crop:
 - Motion intent / reduced-motion behavior:
 
 ## Engineering
@@ -64,7 +62,7 @@ Complete this compact contract once before broad or new UI. Keep entries testabl
 
 Recovery is required only when an action can fail, be cancelled, be reversed, leave the user incomplete, or cross a meaningful network/transaction boundary. Do not add fake recovery to informational pages.
 
-Use representative content before choosing layout. Record only decision-relevant facts and constraints for this stage; do not turn the fields into extra product sections. Unknown facts stay unknown until supported. Common layouts are acceptable when their relationships fit the task; a non-default composition is not a completion requirement. Keep observations separate from assumed benefits, preferences, and untested behavior.
+Choose layout with representative content. Record decision-relevant constraints and label unknown facts, preferences, assumptions, and untested behavior.
 
 ## Inspect before completing the contract
 
@@ -77,5 +75,3 @@ Do not replace the package manager, routing, or state management for visual conv
 For a new project, honor an explicit stack or choose the least complex stack that satisfies the request. Prefer semantic HTML and accessible primitives, separate example data from presentation, expose working dev/check/build paths, state mock boundaries honestly, and do not stop at a static mockup when working implementation was requested.
 
 HTML or DOM identity alone does not prove preservation. Preserve required rendered information, accessible names, meaningful order, and action outcomes; justified semantic or responsive DOM changes are allowed. Never remove required information merely to improve composition.
-
-Establish one dominant visual idea and hierarchy before decoration. Match density to the task, use deliberate component patterns and semantic tokens, make media serve understanding or discovery, and make motion explain hierarchy, continuity, or feedback. Keep the product recognizable without brand color. Avoid fixed-height variable-text containers; tolerate long, localized, and bidirectional content. Implement loading, partial, empty, error, disabled, unavailable, success, long-content, and media-failure states only where relevant.

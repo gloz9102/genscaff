@@ -7,6 +7,8 @@ from typing import Any
 
 
 from .browser import (
+    LIVE_BUNDLE_NAME,
+    is_live_run_id,
     run_lighthouse_audit,
     run_live_audit,
 )
@@ -137,7 +139,15 @@ def internal_artifact_paths(data: dict[str, Any], report_path: Path) -> set[Path
                 output_dir = Path(output_value).expanduser()
                 if not output_dir.is_absolute():
                     output_dir = config_path.resolve().parent / output_dir
-                resolved.add((output_dir / "live-audit-bundle.json").resolve())
+                resolved.add((output_dir / LIVE_BUNDLE_NAME).resolve())
+                for saved_bundle in output_dir.glob(f"*/{LIVE_BUNDLE_NAME}"):
+                    if (
+                        is_live_run_id(saved_bundle.parent.name)
+                        and not saved_bundle.is_symlink()
+                        and not saved_bundle.parent.is_symlink()
+                        and saved_bundle.is_file()
+                    ):
+                        resolved.add(saved_bundle.resolve())
         except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             pass
     return resolved

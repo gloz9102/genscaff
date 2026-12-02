@@ -19,6 +19,7 @@ const http = require("http");
 const os = require("os");
 const path = require("path");
 const { pathToFileURL, fileURLToPath } = require("url");
+const { resolveChromiumPath } = require("./browser_runtime");
 
 const RUNNER_PATH = fs.realpathSync(__filename);
 const RUNNER_SHA256 = sha256(fs.readFileSync(RUNNER_PATH));
@@ -229,34 +230,6 @@ async function createStaticServer(entryUrl) {
   };
 }
 
-function firstExistingFile(candidates) {
-  for (const candidate of candidates) {
-    if (!candidate) continue;
-    try {
-      if (fs.statSync(candidate).isFile()) return fs.realpathSync(candidate);
-    } catch (_) {
-      // Continue through deterministic fallbacks.
-    }
-  }
-  return null;
-}
-
-function resolveChromePath(config) {
-  const localAppData = process.env.LOCALAPPDATA;
-  return firstExistingFile([
-    config.chrome_path && path.resolve(config.chrome_path),
-    process.env.CHROME_PATH,
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    localAppData && path.join(localAppData, "Google", "Chrome", "Application", "chrome.exe"),
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ]);
-}
-
 async function importWithFallback(specifier, fallbackPaths) {
   try {
     return await import(specifier);
@@ -385,7 +358,7 @@ async function run() {
     }
 
     const { lighthouse, chromeLauncher } = await loadLighthouseRuntime();
-    const chromePath = resolveChromePath(config);
+    const chromePath = resolveChromiumPath(config, configDir, "chrome_path");
     const launchOptions = {
       chromeFlags: [
         "--headless=new",

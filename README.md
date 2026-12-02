@@ -6,6 +6,8 @@
 
 Genscaff is a Codex plugin for building, improving, and verifying browser frontends. Invoke it explicitly to turn requirements into responsive UI with working interactions.
 
+**New in 2.6.0.** Standard compares layouts using the same content and actions. When customers choose by appearance, it checks whether they can tell the items apart at thumbnail size and whether mobile prices and selection buttons stay in place as images load or fail. [Version history](docs/version-history.md#260) · [Thumbnail examples](plugins/genscaff/skills/genscaff/assets/calibration/item-thumbnails.webp)
+
 ## Principles
 
 - Respect user requirements and the existing design system.
@@ -22,7 +24,11 @@ codex plugin marketplace add gloz9102/genscaff --ref main
 codex plugin add genscaff@genscaff-public
 ```
 
+To install this exact version, use `--ref v2.6.0` in the first command.
+
 Restart Codex or open a new task. Neither skill is invoked implicitly.
+
+ZIPs built from this checkout include a local marketplace. Extract the ZIP and register the directory containing `.agents/plugins/marketplace.json`. [Local ZIP installation](docs/development.md#distribution-packages)
 
 ## Usage
 

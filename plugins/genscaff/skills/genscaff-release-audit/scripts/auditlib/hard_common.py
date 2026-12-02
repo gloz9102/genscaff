@@ -179,6 +179,11 @@ STOPWORDS = {
     "tool",
     "user",
     "workspace",
+    "보기",
+    "사용자",
+    "서비스",
+    "선택",
+    "확인",
 }
 
 
@@ -203,6 +208,12 @@ def meaningful_tokens(value: Any) -> set[str]:
     tokens: set[str] = set()
     for raw_token in re.findall(r"[\w가-힣]+", value, flags=re.UNICODE):
         token = raw_token.casefold()
+        if re.fullmatch(r"[가-힣]{2,}", token):
+            # Match short Korean nouns with and without common case particles.
+            stem = token[:-1] if len(token) > 2 and token[-1] in "은는이가을를" else token
+            if stem not in STOPWORDS:
+                tokens.update((token, stem))
+            continue
         is_acronym = 2 <= len(raw_token) <= 6 and raw_token.isupper()
         if (len(token) < 4 and not is_acronym) or token in STOPWORDS:
             continue

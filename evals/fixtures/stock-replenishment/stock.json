@@ -1,0 +1,11 @@
+{
+  "name": "온유 포장재 창고",
+  "notice": "훈련용 예시 재고입니다. 실제 입고가 발생하지 않습니다.",
+  "receipt_limits": {"min": 1, "max": 999, "whole_units": true},
+  "items": [
+    {"sku": "BX-24", "name": "소형 우편 상자", "warehouse": "동창고", "stock": 4, "reorder_point": 12},
+    {"sku": "TP-11", "name": "종이 포장 테이프", "warehouse": "동창고", "stock": 18, "reorder_point": 10},
+    {"sku": "LB-58", "name": "재생지 라벨", "warehouse": "서창고", "stock": 6, "reorder_point": 9},
+    {"sku": "PN-03", "name": "완충 포장지", "warehouse": "서창고", "stock": 25, "reorder_point": 14}
+  ]
+}

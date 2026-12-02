@@ -14,4 +14,6 @@ Select when returning users monitor, edit, or act on operational data. Do not se
 
 Typical patterns include summary exceptions, filters, data views, detail panels, action feedback, and permission states. Risks include inaccessible grids, lost filter state, hidden actions, stale data, and mobile card duplication. Verify primary operations, persistence, permissions, relevant states, responsive collapse, keyboard/focus, status announcements, and data density.
 
+When an operator must resolve one item in a queue, inspect the [exception triage example](../assets/calibration/exception-triage.webp) for the relationship between status, timing, and row actions.
+
 Do not clone a fashionable admin shell or replace established project navigation for visual convenience.

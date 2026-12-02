@@ -130,7 +130,7 @@ def legacy_dimension(value: object) -> dict:
     return {"result": result, "method": method, "coverage": "legacy_unspecified", "evidence": [], "issues": [], "limitations": limitations}
 
 
-def migrate_v5(data: dict) -> dict:
+def migrate_v5(data: dict, report_path: Path | None = None) -> dict:
     migrated = template()
     migrated["migration"] = {"source_schema_version": 5, "limitations": ["Legacy schema did not record classification or separated verification result/method."]}
     context = data.get("context", {})
@@ -145,10 +145,26 @@ def migrate_v5(data: dict) -> dict:
     for key in DIMENSIONS:
         migrated["verification_dimensions"][key] = legacy_dimension(data.get("verification_dimensions", {}).get(key, "not_tested"))
     migrated["evidence"] = deepcopy(data.get("evidence", migrated["evidence"]))
+    if report_path is not None and isinstance(migrated["evidence"], dict):
+        root = report_path.resolve().parent
+        for states in migrated["evidence"].values():
+            if not isinstance(states, dict):
+                continue
+            for item in states.values():
+                artifact = item.get("artifact") if isinstance(item, dict) else None
+                if not isinstance(artifact, str):
+                    continue
+                path = Path(artifact)
+                if path.is_absolute() and ".." not in path.parts:
+                    try:
+                        item["artifact"] = str(path.resolve().relative_to(root))
+                    except (OSError, RuntimeError, ValueError):
+                        continue
     for viewport in ("desktop", "mobile"):
         old = data.get("runtime_checks", {}).get(viewport, {})
         migrated["runtime_checks"][viewport].update(old)
-        migrated["runtime_checks"][viewport]["clipping_checked"] = old.get("inner_width", 0) > 0
+        inner_width = old.get("inner_width")
+        migrated["runtime_checks"][viewport]["clipping_checked"] = type(inner_width) is int and inner_width > 0
         migrated["runtime_checks"][viewport]["feedback_verified"] = bool(old.get("primary_action_verified"))
         migrated["runtime_checks"][viewport]["terminal_result_verified"] = bool(old.get("primary_action_verified"))
         migrated["runtime_checks"][viewport]["recovery_applicable"] = bool(old.get("recovery_verified"))
@@ -162,9 +178,9 @@ def migrate_v5(data: dict) -> dict:
     return migrated
 
 
-def normalize(data: dict) -> tuple[dict, str | None]:
+def normalize(data: dict, report_path: Path | None = None) -> tuple[dict, str | None]:
     if data.get("schema_version") == LEGACY_SCHEMA_VERSION:
-        return migrate_v5(data), "SCHEMA_V5_MIGRATED_CONSERVATIVELY"
+        return migrate_v5(data, report_path), "SCHEMA_V5_MIGRATED_CONSERVATIVELY"
     return data, None
 
 
@@ -274,7 +290,9 @@ def validate(data: dict, report_path: Path) -> list[str]:
     for viewport in ("desktop", "mobile"):
         runtime = data.get("runtime_checks", {}).get(viewport, {})
         if level >= 1:
-            if runtime.get("inner_width", 0) <= 0 or runtime.get("scroll_width") != runtime.get("inner_width"):
+            inner_width = runtime.get("inner_width")
+            scroll_width = runtime.get("scroll_width")
+            if type(inner_width) is not int or type(scroll_width) is not int or not 0 < scroll_width <= inner_width:
                 errors.append(f"runtime_checks.{viewport} has missing width or horizontal overflow")
             if runtime.get("console_errors") != 0:
                 errors.append(f"runtime_checks.{viewport}.console_errors must be 0")
@@ -344,7 +362,7 @@ def main() -> int:
     except (OSError, json.JSONDecodeError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
-    data, migration_notice = normalize(raw)
+    data, migration_notice = normalize(raw, args.report)
     errors = validate(data, args.report.resolve())
     if errors:
         for error in errors:

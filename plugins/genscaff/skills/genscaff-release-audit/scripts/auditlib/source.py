@@ -10,7 +10,7 @@ from urllib.parse import unquote, unquote_to_bytes, urlparse
 from .files import (
     iter_source_files,
     path_is_within,
-    resolve_path,
+    resolve_audit_root,
 )
 from .hard_common import (
     DATA_URI_PATTERN,
@@ -165,29 +165,29 @@ def selector_is_overbroad(selector: str) -> bool:
     }
 
 
-def validate_source_audit(
+def collect_audit_files(
     data: dict[str, Any],
     base_dir: Path,
     errors: list[str],
     *,
     excluded_artifacts: set[Path] | None = None,
-) -> tuple[list[Path], str | None]:
+) -> list[Path]:
     audit = get_path(data, "implementation_audit")
     if not isinstance(audit, dict):
         errors.append("Missing required object: implementation_audit")
-        return [], None
+        return []
     roots = audit.get("source_roots")
     if not isinstance(roots, list) or not roots:
         errors.append("implementation_audit.source_roots must contain at least one project source root")
-        return [], None
+        return []
     rendered_roots = audit.get("rendered_roots")
     if not isinstance(rendered_roots, list) or not rendered_roots:
         errors.append(
             "implementation_audit.rendered_roots must contain the browser-served output roots"
         )
-        return [], None
+        return []
 
-    project_root = resolve_path(
+    project_root = resolve_audit_root(
         audit.get("project_root"),
         base_dir,
         "implementation_audit.project_root",
@@ -200,7 +200,7 @@ def validate_source_audit(
         files.extend(iter_source_files(project_root))
     for index, value in enumerate(roots):
         path = f"implementation_audit.source_roots[{index}]"
-        candidate = resolve_path(value, base_dir, path, errors)
+        candidate = resolve_audit_root(value, base_dir, path, errors)
         if candidate is None:
             continue
         if not candidate.exists():
@@ -215,7 +215,7 @@ def validate_source_audit(
     rendered_paths: list[Path] = []
     for index, value in enumerate(rendered_roots):
         path = f"implementation_audit.rendered_roots[{index}]"
-        candidate = resolve_path(value, base_dir, path, errors)
+        candidate = resolve_audit_root(value, base_dir, path, errors)
         if candidate is None:
             continue
         if not candidate.exists():
@@ -258,6 +258,18 @@ def validate_source_audit(
     )
     if not files:
         errors.append("implementation_audit.source_roots contain no scannable frontend source files")
+    return files
+
+
+def validate_source_audit(
+    data: dict[str, Any],
+    base_dir: Path,
+    errors: list[str],
+    *,
+    excluded_artifacts: set[Path] | None = None,
+) -> tuple[list[Path], str | None]:
+    files = collect_audit_files(data, base_dir, errors, excluded_artifacts=excluded_artifacts)
+    if not files:
         return [], None
 
     for candidate in files:
@@ -273,7 +285,7 @@ def validate_source_audit(
         scan_forbidden_content(content, str(candidate), errors)
 
     fingerprint = calculate_source_fingerprint(files)
-    reported = audit.get("source_fingerprint")
+    reported = get_path(data, "implementation_audit.source_fingerprint")
     if reported != fingerprint:
         errors.append(
             "implementation_audit.source_fingerprint does not match the scanned source tree; "

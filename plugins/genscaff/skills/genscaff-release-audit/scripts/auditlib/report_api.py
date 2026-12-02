@@ -110,16 +110,15 @@ def validate(
         ]
 
     errors: list[str] = []
+    validate_profile_envelope(data, errors)
     profile = data.get("profile")
     if profile == "standard":
         standard_data = data
         if version == LEGACY_PROFILE_SCHEMA_VERSION:
             standard_data, _ = _upgrade_v4_standard(data)
-        validate_profile_envelope(standard_data, errors)
         validate_standard(standard_data, report_path, errors)
         return errors
     if profile == "strict":
-        validate_profile_envelope(data, errors)
         validate_visual_policy(data, errors)
         strict_data = copy.deepcopy(data)
         strict_data["schema_version"] = version

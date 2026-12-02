@@ -9,13 +9,19 @@ import argparse
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PLUGIN_ROOT = REPO_ROOT / "plugins" / "genscaff"
+PLUGIN_PATH = Path("plugins/genscaff")
+MARKETPLACE_PATH = Path(".agents/plugins/marketplace.json")
+PLUGIN_ROOT = REPO_ROOT / PLUGIN_PATH
 CORE_ROOT = PLUGIN_ROOT / "skills" / "genscaff"
 AUDIT_ROOT = PLUGIN_ROOT / "skills" / "genscaff-release-audit"
 GENERATED = {"__pycache__", "node_modules"}
 PERSONAL = (re.compile(r"[A-Za-z]:\\Users\\[^\\/\r\n]+\\", re.I), re.compile(r"/(?:Users|home)/[^/\s]+/"))
 LOCAL_TARGET = re.compile(r"(?:references|scripts)/[A-Za-z0-9._/-]+")
 MARKDOWN_LINK = re.compile(r"\[[^\]]*\]\((?!https?://|mailto:|#)([^)]+)\)")
+RELEASE_VERSION = re.compile(
+    r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+    r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
 
 
 def files_under(root: Path) -> list[Path]:
@@ -80,41 +86,51 @@ def validate_skill(root: Path, name: str, required: tuple[str, ...], *, explicit
     return errors
 
 
-def validate(*, allow_generated: bool = False) -> list[str]:
+def validate(*, allow_generated: bool = False, repo_root: Path = REPO_ROOT) -> list[str]:
     errors = []
-    errors += validate_skill(CORE_ROOT, "genscaff", ("scripts/quality_gate.py", "scripts/inspect_project.py", "references/reference-intent.md", "references/task-type-craft-router.md", "references/responsive-state-matrix.md", "references/verification-baseline.md", "references/anti-slop.md"))
-    errors += validate_skill(AUDIT_ROOT, "genscaff-release-audit", ("scripts/hard_gate.py", "scripts/quality_gate.py", "scripts/live_audit.js", "scripts/lighthouse_audit.js", "scripts/runtime_probe.js", "scripts/package.json", "scripts/package-lock.json"))
+    plugin_root = repo_root / PLUGIN_PATH
+    core_root = plugin_root / "skills" / "genscaff"
+    audit_root = plugin_root / "skills" / "genscaff-release-audit"
+    errors += validate_skill(core_root, "genscaff", ("scripts/quality_gate.py", "scripts/inspect_project.py", "references/reference-intent.md", "references/task-type-craft-router.md", "references/responsive-state-matrix.md", "references/verification-baseline.md", "references/anti-slop.md"))
+    errors += validate_skill(audit_root, "genscaff-release-audit", ("scripts/hard_gate.py", "scripts/quality_gate.py", "scripts/live_audit.js", "scripts/lighthouse_audit.js", "scripts/runtime_probe.js", "scripts/package.json", "scripts/package-lock.json"))
 
-    forbidden_core = tuple(CORE_ROOT.rglob("package*.json")) + tuple(CORE_ROOT.rglob("*.js"))
+    forbidden_core = tuple(core_root.rglob("package*.json")) + tuple(core_root.rglob("*.js"))
     if forbidden_core:
         errors.append("genscaff: core skill must not contain Node, Lighthouse, or Playwright files")
-    manifest_path = PLUGIN_ROOT / ".codex-plugin" / "plugin.json"
-    marketplace_path = REPO_ROOT / ".agents" / "plugins" / "marketplace.json"
+    manifest_path = plugin_root / ".codex-plugin" / "plugin.json"
+    marketplace_path = repo_root / MARKETPLACE_PATH
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         marketplace = json.loads(marketplace_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+        if not isinstance(manifest, dict) or not isinstance(marketplace, dict):
+            raise ValueError("the plugin and marketplace manifests must be JSON objects")
+    except (OSError, ValueError) as error:
         errors.append(f"invalid plugin metadata: {error}")
     else:
-        expected = {"name":"genscaff", "version":"2.5.0", "license":"Apache-2.0", "repository":"https://github.com/gloz9102/genscaff"}
+        expected = {"name": "genscaff", "skills": "./skills/", "license": "Apache-2.0", "repository": "https://github.com/gloz9102/genscaff"}
         for key, value in expected.items():
             if manifest.get(key) != value:
                 errors.append(f"plugin manifest {key} must be {value}")
+        version = manifest.get("version")
+        if not isinstance(version, str) or not RELEASE_VERSION.fullmatch(version):
+            errors.append("plugin manifest version must have major.minor.patch and optional release identifiers")
         if manifest.get("interface", {}).get("brandColor") != "#182C51":
             errors.append("plugin brandColor must be #182C51")
         if marketplace.get("name") != "genscaff-public":
             errors.append("marketplace name must be genscaff-public")
-        entries = marketplace.get("plugins", [])
-        if len(entries) != 1 or entries[0].get("source", {}).get("path") != "./plugins/genscaff":
-            errors.append("marketplace plugin path must be ./plugins/genscaff")
-        elif entries[0].get("policy") != {"installation": "AVAILABLE", "authentication": "ON_INSTALL"}:
+        entries = marketplace.get("plugins")
+        entry = entries[0] if isinstance(entries, list) and len(entries) == 1 and isinstance(entries[0], dict) else {}
+        source = entry.get("source")
+        if entry.get("name") != "genscaff" or not isinstance(source, dict) or (source.get("source"), source.get("path")) != ("local", "./plugins/genscaff"):
+            errors.append("marketplace must point genscaff to the local ./plugins/genscaff directory")
+        elif entry.get("policy") != {"installation": "AVAILABLE", "authentication": "ON_INSTALL"}:
             errors.append("marketplace plugin policy must be AVAILABLE with ON_INSTALL authentication")
         for relative in ("composerIcon", "logo", "logoDark"):
             value = manifest.get("interface", {}).get(relative)
-            if not value or not (PLUGIN_ROOT / value).is_file():
+            if not value or not (plugin_root / value).is_file():
                 errors.append(f"plugin asset is missing: {relative}")
 
-    package_path = AUDIT_ROOT / "scripts" / "package.json"
+    package_path = audit_root / "scripts" / "package.json"
     if package_path.is_file():
         package = json.loads(package_path.read_text(encoding="utf-8"))
         lock = json.loads(package_path.with_name("package-lock.json").read_text(encoding="utf-8"))
@@ -123,7 +139,7 @@ def validate(*, allow_generated: bool = False) -> list[str]:
         if lock.get("packages", {}).get("", {}).get("dependencies") != package.get("dependencies"):
             errors.append("audit lockfile dependencies do not match package.json")
 
-    for root in (PLUGIN_ROOT,):
+    for root in (plugin_root,):
         for current, directories, names in os.walk(root):
             path = Path(current)
             if not allow_generated:
@@ -136,7 +152,7 @@ def validate(*, allow_generated: bool = False) -> list[str]:
                 if file.suffix.lower() in {".md", ".yaml", ".yml", ".json", ".py", ".js"}:
                     content = file.read_text(encoding="utf-8", errors="replace")
                     if any(pattern.search(content) for pattern in PERSONAL):
-                        errors.append(f"personal path found: {file.relative_to(REPO_ROOT)}")
+                        errors.append(f"personal path found: {file.relative_to(repo_root)}")
     return sorted(set(errors))
 
 

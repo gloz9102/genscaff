@@ -11,11 +11,22 @@ from .files import (
     canonical_project_index,
     load_json_file,
     path_is_within,
+    resolve_audit_root,
     resolve_path,
 )
 from .hard_common import (
     get_path,
 )
+
+
+LIVE_BUNDLE_NAME = "live-audit-bundle.json"
+LIVE_RUN_ID = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
+)
+
+
+def is_live_run_id(value: Any) -> bool:
+    return isinstance(value, str) and LIVE_RUN_ID.fullmatch(value) is not None
 
 
 def run_live_audit(
@@ -39,7 +50,7 @@ def run_live_audit(
         errors.append("live_audit_config.source_fingerprint does not match the scanned source tree")
     if config.get("allow_non_default_route") is True:
         errors.append("live_audit_config.allow_non_default_route cannot bypass default-route evidence")
-    project_root = resolve_path(
+    project_root = resolve_audit_root(
         get_path(data, "implementation_audit.project_root"),
         base_dir,
         "implementation_audit.project_root",
@@ -95,7 +106,7 @@ def run_live_audit(
         rendered_values = get_path(data, "implementation_audit.rendered_roots", [])
         at_rendered_root = False
         for value in rendered_values if isinstance(rendered_values, list) else []:
-            rendered = resolve_path(value, base_dir, "implementation_audit.rendered_roots", errors)
+            rendered = resolve_audit_root(value, base_dir, "implementation_audit.rendered_roots", errors)
             if rendered is None:
                 continue
             if rendered.is_file() and rendered == entry_path:
@@ -157,6 +168,16 @@ def run_live_audit(
     if not isinstance(bundle, dict):
         errors.append("Gate-owned live browser audit output must be an object")
         return None, config, config_path
+    run_id = bundle.get("run_id")
+    if output_dir is not None and is_live_run_id(run_id):
+        saved, _ = load_json_file(
+            str(output_dir / run_id / LIVE_BUNDLE_NAME),
+            base_dir,
+            "persisted live audit",
+            errors,
+        )
+        if saved is not None and saved != bundle:
+            errors.append("Persisted live audit does not match the completed browser run")
     return bundle, config, config_path
 
 

@@ -9,6 +9,7 @@ from typing import Any
 from .files import (
     file_sha256,
     load_json_file,
+    resolve_audit_root,
     resolve_path,
 )
 from .hard_common import (
@@ -136,7 +137,7 @@ def validate_execution_manifest(
     if not isinstance(runs, list) or not runs:
         errors.append("execution_manifest.runs must contain actual command records")
         return
-    project_root = resolve_path(
+    project_root = resolve_audit_root(
         get_path(data, "implementation_audit.project_root"),
         base_dir,
         "implementation_audit.project_root",

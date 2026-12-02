@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Genscaff calibration fixtures</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="fixtures.js" defer></script>
+</head>
+<body>
+  <main id="screen"></main>
+
+  <template id="seat-pricing">
+    <header class="mast"><strong>Nightshift PC</strong><span>Seat guide</span></header>
+    <section class="lounge">
+      <h1>Choose your seat</h1>
+      <img class="cafe" src="../v2.2.5-pccafe-comparison/assets/cafe-hero.png" alt="Facing rows of monitors and individual desk stations in a PC lounge.">
+      <form class="seats">
+        <fieldset><legend>Hourly rates</legend><div id="rates"></div></fieldset>
+        <button class="primary" type="submit">Review seat</button>
+      </form>
+      <section class="estimate" hidden>
+        <h2 id="selected-seat" tabindex="-1"></h2>
+        <label for="seat-hours">Duration in hours</label>
+        <input id="seat-hours" type="number" inputmode="numeric" min="1" max="12" value="2">
+        <p class="amount-line">Estimated total <output id="seat-total" for="seat-hours"></output></p>
+        <button type="button" id="back-seats">Change seat</button>
+      </section>
+    </section>
+  </template>
+
+  <template id="exception-triage">
+    <header class="mast"><strong>Dispatch desk</strong><span>East hub</span></header>
+    <section class="dispatch">
+      <header class="queue-heading"><div><h1>Shipment queue</h1><p>Morning shift · 08:40</p></div>
+        <label class="filter"><input id="filter" type="checkbox" checked> Exceptions only</label>
+      </header>
+      <table>
+        <caption class="sr">Shipment exceptions and next actions</caption>
+        <thead><tr><th scope="col">Shipment</th><th scope="col">Issue</th><th scope="col">Age</th><th scope="col">Next step</th></tr></thead>
+        <tbody id="shipments"></tbody>
+      </table>
+      <div class="feedback"><span role="status" id="shipment-feedback"></span><button id="undo" hidden>Undo</button></div>
+    </section>
+  </template>
+
+  <template id="reservation-review">
+    <header class="mast"><strong>Nightshift PC</strong><span>Reservation NS-418</span></header>
+    <section class="reservation">
+      <h1>Review reservation</h1>
+      <div id="summary">
+        <dl class="details">
+          <div><dt>Seat</dt><dd>Duo · 2 people</dd></div>
+          <div><dt>Arrival</dt><dd>18 Sep · 19:00</dd></div>
+          <div><dt>Duration</dt><dd id="saved-hours">2 hours</dd></div>
+          <div><dt>Estimated total</dt><dd id="saved-price">₩10,000</dd></div>
+        </dl>
+        <button type="button" id="edit" class="primary">Change duration</button>
+      </div>
+      <form id="edit-duration" hidden novalidate>
+        <dl class="details booking">
+          <div><dt>Seat</dt><dd>Duo · 2 people</dd></div>
+          <div><dt>Arrival</dt><dd>18 Sep · 19:00</dd></div>
+        </dl>
+        <div class="field"><label for="duration">Duration in hours</label>
+          <input id="duration" type="number" min="1" max="12" step="1" inputmode="numeric" aria-describedby="duration-error" required>
+          <span id="duration-error" role="alert"></span>
+        </div>
+        <div class="reprice"><span>Estimated total</span><output id="draft-price" for="duration"></output></div>
+        <div class="edit-actions"><button class="primary">Save duration</button><button type="button" id="cancel">Cancel</button></div>
+      </form>
+      <span id="reservation-feedback" role="status"></span>
+    </section>
+  </template>
+</body>
+</html>

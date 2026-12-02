@@ -22,6 +22,8 @@ Check the promised outcome beyond visual feedback: open the generated artifact, 
 
 Exercise applicable non-happy-state triggers and recovery, including initial versus filtered emptiness, missing data, failures, validation, and input/filter retention. Record representative content extremes and which transitions were observed. A decorative empty screen or forced success screenshot does not establish state completeness.
 
+After a field shows an error, enter a valid replacement and leave the field before resubmitting. For a locally decidable rule, verify that the obsolete message disappears and the control no longer reports `aria-invalid="true"`. Preserve the other inputs and confirm the updated value reaches the result. If validity depends on the server, show the pending check until it returns.
+
 For affected direct-action controls, observe hover feedback where supported and immediate press/click feedback, including equivalent keyboard/touch activation. Check reduced-motion behavior where effects use motion. A terminal result alone does not establish immediate reaction feedback.
 
 For a hover check, compare the normal, pointer-over, and pointer-out states of the same control. Distinguish a container's color/geometry from animated descendants and check stable hit areas, surrounding layout, and accessible names without duplicate decorative labels. For revealed content, verify trigger-to-panel movement, submenu entry, applicable back navigation, dismissal, focus return, and an equivalent click/keyboard path; a CSS rule or screenshot alone does not prove the interaction. Report which transitions were actually observed. Record the actual pointer method and any substitutions; declared CSS durations are not measured response latency.

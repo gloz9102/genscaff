@@ -4,6 +4,18 @@
 
 Version changes and evaluation context moved from the README. Historical claims retain their original scope. Published versions are listed in [GitHub Releases](https://github.com/gloz9102/genscaff/releases).
 
+## 2.6.0
+
+December 2, 2026. Standard compares two working designs with the same facts, source media, controls and starting state. Three illustrated examples cover seat pricing, an exception queue and editing a reservation. Verification follows the user through correction, cancellation and focus return. [Calibration examples](../examples/uiux-calibration/README.md)
+
+For posters and material samples, the skill checks the subject and its distinguishing surface detail separately at the displayed list size. It also checks mobile price and selection-button bounds while images load and when an image fails. The thumbnail study shows how cut dots can disappear into a moth’s wing outline. [Thumbnail study](../plugins/genscaff/skills/genscaff/assets/calibration/item-thumbnails.webp)
+
+Two blind model reviewers each preferred the pre-imagery core on three new tasks against a no-skill control. Both conditions passed the task flows. Six further paired briefs tested imagery across revisions. On the final unseen tile brief, both reviewers identified all three motifs and all three background patterns in both versions. Overall preference split 1–1. Mobile price and button bounds moved 0 CSS pixels at 320px and 390px in both versions. The 120-run release benchmark was not run. [Evaluation record](../evals/design-preservation.md#item-imagery-at-mobile-list-size) · [Versioned summary](../evals/baselines/v2.6.0.json)
+
+Strict keeps reviewed captures under their original run ID, checks responsive controls in their declared viewports, and accepts a recovery that restores the starting screen. Standard reads in-directory absolute captures from v5 reports. Release builds package the marketplace layout from a Git revision. Paired evaluations preserve the previous attempt and flag conflicting hard-gate judgments for review.
+
+The Strict runtime locks Lighthouse’s transitive `ws` dependency to 7.5.14, which includes the fix for the automatic pong response advisory. [GitHub security advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)
+
 ## Version 2.5.0 product-grounded anti-slop prevention
 
 Anti-slop guidance now applies before layout and copy decisions and separates visual sameness, product specificity, and experience completeness. Concrete task, content, functional, and accessibility defects require correction without waiting for a cluster of visual patterns. Familiar conventions and evidenced style choices remain valid; rigid style and product-signal quotas are replaced with task-based criteria.

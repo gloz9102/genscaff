@@ -78,13 +78,13 @@ Schema v3 `legacy-strict`는 하위 호환성을 위해 기존의 절대 금지 
 - `[role=button|link|tab|checkbox|radio|switch]`
 - 키보드 접근 가능한 custom control
 
-각 컨트롤은 표시 이름, accessible name, selector, role, disabled 상태, 기대 결과, 실제 URL 또는 상태 hash 변화, 피드백, 복구를 기록한다. `href="#"`, `javascript:void`, 콘솔 출력뿐인 동작, action 전후 URL·DOM·보이는 text·입력값·checked 상태 중 의미 있는 변화가 없는 컨트롤, inventory에서 빠진 보이는 컨트롤은 실패다. 포커스 outline 때문에 screenshot만 달라진 것은 동작 증거가 아니다. `disabled`는 report와 실제 DOM이 양방향으로 정확히 일치해야 하며 primary와 recovery control은 비활성일 수 없다.
+각 컨트롤은 표시 이름, accessible name, selector, role, disabled 상태, 기대 결과, 실제 URL 또는 상태 hash 변화, 피드백, 복구를 기록한다. `href="#"`, `javascript:void`, 콘솔 출력뿐인 동작, action 전후 URL·DOM·보이는 text·입력값·checked 상태 중 의미 있는 변화가 없는 컨트롤, inventory에서 빠진 보이는 컨트롤은 실패다. 포커스 outline 때문에 screenshot만 달라진 것은 동작 증거가 아니다. 양쪽 viewport에 적용하는 항목은 기본값을 쓰고, 한쪽에만 보이는 컨트롤은 report와 scenario에 `viewports: ["desktop"]` 또는 `["mobile"]`을 기록한다. 관측한 상태 중 활성인 상태가 있는 컨트롤은 그 상태에서 실행한다. 한 viewport에서 관측할 때마다 비활성일 때만 `disabled`로 기록하며 primary와 recovery는 실행하는 단계에서 활성 상태여야 한다.
 
 주요 행동은 데스크톱과 모바일에서 각각 다음 네 캡처를 가져야 한다.
 
 `primary-start → primary-feedback → primary-terminal → primary-recovery`
 
-네 캡처는 서로 다른 PNG decoded pixels와 시간 순서를 가져야 한다. 초기 화면 한 장을 여러 상태에 돌려쓰거나 1픽셀·metadata만 바꿔 다른 증거처럼 꾸미면 실패다. `success`와 `long-content`도 서로 다른 상태 증거를 사용한다.
+같은 실행의 네 캡처를 시간 순서대로 저장한다. 연속 캡처는 별도의 상태를 보여야 한다. 정상 복구가 초기 화면으로 돌아오면 한 viewport의 시작과 복구에 동일 픽셀이 허용된다. `success`와 `long-content`는 서로 다른 상태 증거를 사용한다.
 
 ## Schema v3 증거 파일
 
@@ -93,14 +93,16 @@ Schema v3 `legacy-strict`는 하위 호환성을 위해 기존의 절대 금지 
 ### 소스 지문
 
 ```bash
-python <skill-dir>/scripts/quality_gate.py --fingerprint <source-root> [<source-root> ...]
+python <skill-dir>/scripts/quality_gate.py --report <report.json> --fingerprint
 ```
 
-출력된 `SOURCE_FINGERPRINT`를 report와 모든 manifest에 동일하게 기록한다. 구현이 바뀌면 지문과 이후 증거를 다시 생성한다. `source_roots` 지문과 별개로 `rendered_roots` 및 브라우저가 실제로 로드한 first-party·external resource hash를 보존하며, report가 가리키지 않은 배포 산출물이나 외부 visual payload도 숨길 수 없어야 한다.
+보고서에 프로젝트·소스·배포 경로와 증거 파일 경로를 먼저 기록한다. 이 명령은 실제 검증과 같은 파일 집합에서 보고서와 검증기 산출물을 제외하고 지문을 계산한다. 출력된 `SOURCE_FINGERPRINT`를 보고서와 모든 manifest에 기록한다. 구현이 바뀌면 지문과 증거를 다시 생성한다. 브라우저가 로드한 first-party·external resource hash도 보존한다. 기존 `--fingerprint <source-root> ...` 형식은 명시한 작성 소스의 지문을 계산할 때 쓴다.
 
 ### Validator-owned live browser audit
 
-`implementation_audit.live_audit_config`는 validator가 직접 새 브라우저 세션을 시작할 수 있는 기본 URL, desktop/mobile viewport, primary control, feedback·terminal·recovery 관찰 조건, 제품 신호와 결정 지점 selector를 제공한다. 파일 URL은 선언된 `rendered_root` 바로 아래이면서 canonical project `index.html`/`index.htm`이어야 한다. `project_root` 직속 index가 있으면 어떤 하위 index보다 우선하며, 직속 index가 없으면 가장 얕은 index가 정확히 하나여야 한다. 캡처된 start URL과 top frame도 계속 canonical file이어야 하므로 meta/JS redirect로 하위 audit 전용 화면을 열 수 없다. HTTP(S)는 credential·query·fragment 없는 origin root 요청이어야 하며 정상 3xx는 status·location·빈 body 증거로 보존한다. primary와 recovery 및 report·DOM 양쪽에서 확인된 semantic disabled control 외의 모든 control은 `control_scenarios`에서 fresh context로 실행한다. scenario는 `click|fill|select|check|press`, `default|primary-feedback|primary-terminal` setup, 기대 selector·URL·value·checked 중 하나 이상을 선언한다. selector·URL·값·checked 상태는 action 전에는 기대값이 아니고 action 후에 기대값이 되어야 한다. 기대 상태 직후에도 최소 관찰 시간, network idle, response drain을 거치며 action이 만든 timeout·interval·animation task가 남으면 실패한다. 기존 live-audit 결과 JSON 경로를 “검증 완료” 입력으로 받지 않는다.
+`implementation_audit.live_audit_config`는 validator가 직접 새 브라우저 세션을 시작할 수 있는 기본 URL, desktop/mobile viewport, primary control, feedback·terminal·recovery 관찰 조건, 제품 신호와 결정 지점 selector를 제공한다. 파일 URL은 선언된 `rendered_root` 바로 아래이면서 canonical project `index.html`/`index.htm`이어야 한다. `project_root` 직속 index가 있으면 어떤 하위 index보다 우선하며, 직속 index가 없으면 가장 얕은 index가 정확히 하나여야 한다. 캡처된 start URL과 top frame도 계속 canonical file이어야 한다. HTTP(S)는 credential·query·fragment 없는 origin root 요청이어야 하며 정상 3xx는 status·location·빈 body 증거로 보존한다.
+
+주요 행동과 복구를 제외한 활성 컨트롤은 `control_scenarios`에서 각각 새 context로 실행한다. scenario는 `click|fill|select|check|press`, `default|primary-feedback|primary-terminal` 중 필요한 setup, 기대 selector·URL·value·checked 중 하나 이상을 선언한다. 실행 전후를 비교해 기대 결과가 새로 나타나야 한다. 동작이 SSE를 열면 현재 페이지 기준의 `stream_url`과 결과가 나타나는 `expected_selector`를 선언한다. 유효한 `text/event-stream` 응답 메타데이터를 저장하고 보이는 결과를 확인한다. 일반 요청은 제한 시간 안에 종료와 본문을 수집한다. 최소 관찰 시간 뒤 action이 만든 timeout·interval·animation task가 남으면 실패한다. 최종 검증에서 항상 새 브라우저 세션을 시작한다.
 
 validator는 한 실행에서 최소 다음 원시 사실을 직접 수집하고 report·manifest와 교차검사한다.
 
@@ -110,7 +112,7 @@ validator는 한 실행에서 최소 다음 원시 사실을 직접 수집하고
 - 렌더된 모든 보이는 interactive control의 안정 selector·accessible name·role·disabled 상태
 - 각 non-disabled control을 깨끗한 상태 또는 명시한 primary feedback/terminal setup에서 활성화한 뒤의 URL, DOM·visible-text hash, form value·checked 상태, status/feedback, terminal state, recovery, console/page/network error. screenshot hash 단독 변화는 인과적 행동 증거로 인정하지 않는다.
 - 실제 보이는 수치·고객·추천사·인증·integration·성능·사실형 데이터 claim 후보
-- 로드된 first-party와 external HTML·CSS·JS·SVG·이미지·data URI의 URL, origin 분류, browser resource type, declared content type, decoded body, byte hash와 금지 패턴 검사 결과. MIME과 확장자를 믿지 않고 PNG/JPEG/GIF/WebP/AVIF/BMP magic bytes와 SVG payload를 다시 판별한다. 외부의 변경 가능하거나 판별 불가능한 raster 이미지는 로컬 고정·검토하지 않으면 실패한다.
+- 로드된 first-party와 external HTML·CSS·JS·SVG·이미지·data URI의 URL, origin 분류, browser resource type, declared content type, decoded body, byte hash와 금지 패턴 검사 결과. PNG/JPEG/GIF/WebP/AVIF/BMP는 magic bytes로, SVG는 payload 구조로 확인한다. 외부의 변경 가능하거나 판별 불가능한 raster 이미지는 로컬 고정·검토해야 한다. 열린 SSE는 상태·URL·응답 유형을 기록한다.
 
 실행 중 발견한 control이나 claim이 report inventory에 없거나, report 항목이 실제 DOM에 없거나, primary flow의 상태 순서가 재현되지 않으면 실패다. live audit 자체가 생성한 run ID·runner hash·config hash·browser version·resource hash 없이 수동 JSON만 추가해 통과시킬 수 없다.
 
@@ -127,7 +129,9 @@ validator는 한 실행에서 최소 다음 원시 사실을 직접 수집하고
 }
 ```
 
-각 capture는 `artifact`, `sha256`, `width`, `height`, `viewport`, `route`, `state`, `checkpoint`, `captured_at`을 가진다. report의 모든 PNG는 manifest에 있어야 한다. PNG는 전체 chunk CRC와 IDAT decode를 통과해야 하며, 고주파 노이즈·빈 이미지·동일 decoded pixels는 거부된다.
+각 capture는 `artifact`, `sha256`, `width`, `height`, `viewport`, `route`, `state`, `checkpoint`, `captured_at`을 가진다. report의 모든 PNG는 manifest에 있어야 한다. PNG는 전체 chunk CRC와 IDAT decode를 통과해야 하며 고주파 노이즈와 빈 이미지는 거부된다.
+
+주요 행동 캡처 여덟 개는 하나의 `output_dir/<run_id>`에서 선택한다. 그 디렉터리의 `live-audit-bundle.json`에 저장된 소스·config·runner 지문과 각 캡처의 위치·SHA·URL·시각을 교차검증한다. 새 검증 실행은 새 디렉터리에 저장하고 단계 전이를 다시 확인한다. 이전 형식의 명명된 PNG가 `output_dir` 직속에 있으면 새 실행의 PNG 해시와 비교한다.
 
 ### Runtime style manifest
 
@@ -160,7 +164,7 @@ validator는 한 실행에서 최소 다음 원시 사실을 직접 수집하고
 
 데스크톱과 모바일 JSON을 각각 저장한다. top level은 `generated_by: genscaff-control-audit-v1`, 소스 지문, viewport, capture time, `all_visible_controls_tested`, `dead_controls`, `unreported_controls`, `controls`를 가진다.
 
-각 control은 최소 `label`, `accessible_name`, `role`, `selector`, `behavior`, `href`, `meaningful_change`, `before_state_hash`, `after_state_hash`, `before_url`, `after_url`, `expected_result`, `observed_result`, `recovery`를 가진다. report의 `control_inventory`와 정확히 일치해야 한다.
+각 control은 최소 `label`, `accessible_name`, `role`, `selector`, `behavior`, `href`, `meaningful_change`, `before_state_hash`, `after_state_hash`, `before_url`, `after_url`, `expected_result`, `observed_result`, `recovery`를 가진다. 해당 viewport에 적용하는 report의 `control_inventory` 항목과 정확히 일치해야 한다.
 
 ### Content manifest
 

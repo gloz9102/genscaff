@@ -89,7 +89,7 @@ def profile_template(profile: str) -> dict[str, Any]:
 
 def validate_profile_envelope(data: dict[str, Any], errors: list[str]) -> None:
     profile = data.get("profile")
-    if profile not in VALID_PROFILES:
+    if not isinstance(profile, str) or profile not in VALID_PROFILES:
         errors.append(f"profile must be one of {sorted(VALID_PROFILES)}")
 
     visual_policy = data.get("visual_policy")

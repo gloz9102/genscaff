@@ -23,7 +23,7 @@ python -m unittest discover -s tools -p "test_*.py"
 python -m unittest discover -s plugins/genscaff/skills/genscaff/scripts -p "test_*.py"
 npm ci --omit=dev --prefix plugins/genscaff/skills/genscaff-release-audit/scripts
 npm audit --omit=dev --audit-level=moderate --prefix plugins/genscaff/skills/genscaff-release-audit/scripts
-python plugins/genscaff/skills/genscaff-release-audit/scripts/test_quality_gate.py
+python -m unittest discover -s plugins/genscaff/skills/genscaff-release-audit/scripts -p "test_*.py"
 python tools/package_skill.py
 ```
 
@@ -31,15 +31,19 @@ The validator never replays repository commands by default. `--execute-approved-
 
 ## Evaluation harness
 
-Use `prepare --baseline-skill <previous-core-skill>` to compare the current skill against a frozen previous skill. Both arms then explicitly invoke Genscaff with equal prompts; omitting the option preserves the no-skill control. The non-interactive harness delegates design selection in both arms. See [design preservation evaluation](../evals/design-preservation.md) for interactive choice cases, raw fixture requirements, quality/cost criteria, and the boundary between static cases and executed trials.
+Use `prepare --baseline-skill <previous-core-skill>` to compare the current skill against a frozen previous skill. The PR and release cases delegate design selection to each arm. Omitting the option uses a no-skill control.
+
+Use `--suite pilot --case behavior-design-delegated-choice` to run the PC lounge task with matching product facts and media. Named external skills are judged on shared product criteria. Blind review uses declared browser captures with matching viewport and state. The [pilot evaluation procedure](../evals/design-preservation.md#matched-product-and-behavior-pilot) lists the cases, capture command and evidence format.
 
 ```shell
-python tools/eval_harness.py prepare --suite pr --model gpt-5.6-terra --reasoning medium --output eval-run
+python tools/eval_harness.py prepare --suite pr --model gpt-6.2-sol --reasoning medium --output eval-run
 python tools/eval_harness.py run --run-dir eval-run
 python tools/eval_harness.py blind --run-dir eval-run
 python tools/eval_harness.py score --run-dir eval-run
 python tools/eval_harness.py validate --run-dir eval-run
 ```
+
+Pin a model ID and reasoning effort available to every arm. The manifest records both and freezes the prompts, skill inputs, and rubric. For a clean repeat, `run --rerun` creates a sibling directory and prints `RUN_DIR`. Use that directory for blinding, judgments, scoring, validation, and packaging. A normal `run` resumes completed trials and preserves any interrupted workspace before restarting its trial.
 
 Use `run --codex-bin <executable>` when multiple CLI installations exist; the harness records the resolved executable and version. `--windows-sandbox elevated|unelevated` and `--jobs 1|2|4` are explicit per-run settings. Resume preserves the recorded execution policy.
 
@@ -47,4 +51,8 @@ Model runs use local Codex authentication, isolated Git workspaces, `codex exec 
 
 ## Distribution packages
 
-`python tools/package_skill.py` creates reproducible `genscaff-plugin.zip` and versioned evaluation artifacts with SHA-256 sidecars. The evaluation filename follows the plugin manifest version. `--kind plugin` creates only the plugin archive; `--kind all` (default) also includes evaluation artifacts. `--kind legacy` is no longer accepted. Historical evaluation summaries retain their original version names.
+Use `python tools/package_skill.py --revision HEAD` for a release. A commit hash or tag also works. The plugin and committed evaluation archives use the tracked files and line endings from that revision. Each ZIP has a `.sha256` sidecar. Omit `--revision` to preview the current working tree, including unreleased files under the package roots.
+
+Extract `dist/genscaff-plugin.zip` into a directory, then run `codex plugin marketplace add <extracted-directory>` and `codex plugin add genscaff@genscaff-public`. CI tests this installation and checks both installed skills.
+
+`--kind plugin` builds just the plugin. The default `--kind all` also packages the evaluation baseline for the plugin manifest version and keeps historical summaries under their original names. Version 2.1 retired `--kind legacy`. Use `--eval-run <run-directory>` to package a completed harness run. The run must pass harness validation and its evaluated core skill must match the packaged skill. Text files can use either LF or CRLF.

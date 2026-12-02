@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>어울림방 방문</title>
+<style>
+  :root { --space: 1rem; --ink: #18382c; --paper: #f8faf6; }
+  body { max-width: 34rem; margin: auto; padding: var(--space); color: var(--ink); background: var(--paper); font: 1rem/1.6 system-ui, sans-serif; }
+  .capacity { max-width: 8rem; overflow: hidden; white-space: nowrap; }
+  button { padding: .6rem var(--space); font: inherit; }
+</style>
+<main>
+  <h1>어울림방</h1>
+  <p class="capacity">이용 가능 인원은 동반 보호자를 포함해 최대 네 명입니다.</p>
+  <button id="book" type="button">방문 계획 확인</button>
+  <p id="result" role="status"></p>
+</main>
+<script>
+  document.getElementById("book").addEventListener("click", () => {
+    document.getElementById("result").textContent = "어울림방 방문 계획을 확인했습니다.";
+  });
+</script>
+</html>

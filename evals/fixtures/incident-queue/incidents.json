@@ -1,0 +1,16 @@
+{
+  "product": "교대 근무 장애 대장",
+  "data_label": "운영 훈련용 예시 데이터",
+  "snapshot": "2026-11-26T14:00:00+09:00",
+  "priority_order": ["긴급", "높음", "보통"],
+  "teams": ["결제", "물류", "검색", "인증"],
+  "records": [
+    {"id": "INC-184", "title": "승인 응답 지연", "team": "결제", "priority": "높음", "state": "조사 중", "opened": "13:13"},
+    {"id": "INC-188", "title": "출고 라벨 중복 발행", "team": "물류", "priority": "긴급", "state": "접수", "opened": "13:32"},
+    {"id": "INC-181", "title": "검색 색인 갱신 지연", "team": "검색", "priority": "보통", "state": "해결", "opened": "12:46"},
+    {"id": "INC-191", "title": "간편결제 재시도 실패", "team": "결제", "priority": "긴급", "state": "접수", "opened": "13:54"},
+    {"id": "INC-183", "title": "반품 상태 동기화 지연", "team": "물류", "priority": "보통", "state": "조사 중", "opened": "13:08"},
+    {"id": "INC-189", "title": "검색 결과 누락", "team": "검색", "priority": "높음", "state": "접수", "opened": "13:38"},
+    {"id": "INC-175", "title": "환불 영수증 전송 누락", "team": "결제", "priority": "보통", "state": "해결", "opened": "11:22"}
+  ]
+}

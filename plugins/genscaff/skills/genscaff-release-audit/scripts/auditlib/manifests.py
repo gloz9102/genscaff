@@ -25,6 +25,24 @@ from .images import (
 )
 
 
+LIVE_VIEWPORTS = ("desktop", "mobile")
+
+
+def control_viewports(control: dict[str, Any], path: str, errors: list[str]) -> tuple[str, ...]:
+    if "viewports" not in control:
+        return LIVE_VIEWPORTS
+    scope = control["viewports"]
+    if (
+        not isinstance(scope, list)
+        or not scope
+        or any(name not in LIVE_VIEWPORTS for name in scope)
+        or len(set(scope)) != len(scope)
+    ):
+        errors.append(f"{path}.viewports must list distinct desktop or mobile names")
+        return ()
+    return tuple(scope)
+
+
 def validate_capture_manifest(
     data: dict[str, Any],
     base_dir: Path,
@@ -48,7 +66,7 @@ def validate_capture_manifest(
         return {}, manifest_path
 
     records: dict[Path, dict[str, Any]] = {}
-    pixel_digests: set[str] = set()
+    pixel_captures: dict[str, list[tuple[str, str]]] = {}
     timestamps: list[float] = []
     for index, record in enumerate(captures):
         path = f"capture_manifest.captures[{index}]"
@@ -93,9 +111,19 @@ def validate_capture_manifest(
         captured_at = parse_timestamp(record.get("captured_at"), f"{path}.captured_at", errors)
         if captured_at is not None:
             timestamps.append(captured_at)
-        if decoded["pixel_digest"] in pixel_digests:
+        checkpoint = record.get("checkpoint")
+        same_pixels = pixel_captures.setdefault(decoded["pixel_digest"], [])
+        allowed_reset = (
+            viewport in LIVE_VIEWPORTS
+            and checkpoint in ("primary-start", "primary-recovery")
+            and len(same_pixels) == 1
+            and same_pixels[0][0] == viewport
+            and same_pixels[0][1] in ("primary-start", "primary-recovery")
+            and same_pixels[0][1] != checkpoint
+        )
+        if same_pixels and not allowed_reset:
             errors.append(f"Capture reuses identical decoded pixels under a different claim: {path}")
-        pixel_digests.add(decoded["pixel_digest"])
+        same_pixels.append((str(viewport), str(checkpoint)))
         if artifact in records:
             errors.append(f"Capture artifact is listed more than once: {path}")
         record_copy = dict(record)
@@ -169,17 +197,21 @@ def validate_control_manifests(
         return
     context_cta = normalized(get_path(data, "context.primary_cta"))
     report_controls = get_path(data, "action_trace.control_inventory", [])
-    report_keys = {
-        (
+    report_keys: dict[str, set[tuple[str, str, str, str, Any]]] = {
+        viewport: set() for viewport in LIVE_VIEWPORTS
+    }
+    for index, item in enumerate(report_controls if isinstance(report_controls, list) else []):
+        if not isinstance(item, dict):
+            continue
+        key = (
             normalized(item.get("label")),
             normalized(item.get("accessible_name")),
             normalized(item.get("role")),
             str(item.get("selector", "")).strip(),
             item.get("behavior"),
         )
-        for item in report_controls
-        if isinstance(item, dict)
-    }
+        for viewport in control_viewports(item, f"action_trace.control_inventory[{index}]", errors):
+            report_keys[viewport].add(key)
     viewports: set[str] = set()
     for index, value in enumerate(values):
         path = f"implementation_audit.control_manifests[{index}]"
@@ -259,8 +291,8 @@ def validate_control_manifests(
                     errors.append(
                         f"{control_path} matching context.primary_cta must be primary and functional"
                     )
-        if manifest_keys != report_keys:
-            errors.append(f"{path}.controls must match action_trace.control_inventory exactly")
+        if viewport in LIVE_VIEWPORTS and manifest_keys != report_keys[viewport]:
+            errors.append(f"{path}.controls must match action_trace.control_inventory exactly for {viewport}")
         if primary_matches != 1:
             errors.append(f"{path} must contain exactly one tested context.primary_cta")
     if viewports != {"desktop", "mobile"}:

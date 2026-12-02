@@ -1,0 +1,15 @@
+{
+  "name": "LEVEL PC 라운지",
+  "setting": "24시간 운영하는 가상의 PC 라운지",
+  "photo": "lounge.webp",
+  "photo_description": "나란히 배치한 좌석과 통로를 보여주는 가상 매장 콘셉트 이미지",
+  "currency": "KRW",
+  "seats": [
+    {"name": "스탠다드석", "use": "개인 플레이", "party_size": 1, "hourly_party_total": 2000},
+    {"name": "와이드석", "use": "넓은 책상에서 개인 플레이", "party_size": 1, "hourly_party_total": 2500},
+    {"name": "듀오석", "use": "두 사람이 나란히 플레이", "party_size": 2, "hourly_party_total": 5000}
+  ],
+  "duration_hours": [1, 2, 3],
+  "default": {"seat": "스탠다드석", "hours": 1},
+  "visit_plan": "방문 계획을 이 화면에서 계산하고 확인합니다. 실제 좌석 예약이나 결제는 발생하지 않습니다."
+}

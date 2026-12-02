@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "version": "2.6.0",
+  "status": "targeted_paired_evaluations_completed",
+  "release_120_runs": "not_run",
+  "evidence": "evals/design-preservation.md",
+  "matched_pr_briefs": {
+    "paired_briefs": 8,
+    "both_preferred_revised": 4,
+    "both_preferred_previous": 3,
+    "split_preference": 1
+  },
+  "pre_imagery_core_vs_no_skill": {
+    "evaluated_core_sha256": "6bba01776d66b7aa734a44b2af95970c401094e0a3b3de357ca8a8839c1adc56",
+    "briefs": ["cinema planning", "bicycle repair triage", "ceramic glaze catalogue"],
+    "blind_model_reviewers": 2,
+    "both_preferred_core": 3,
+    "task_flows_passed_per_condition": 3
+  },
+  "imagery": {
+    "development_pairs": 5,
+    "final_holdout_pairs": 1,
+    "final_brief": "white relief tiles",
+    "evaluated_core_sha256": "7360e0353ff1cbde9820ca373d57dc81d354d14f37cb1289bc9c08b167db03dd",
+    "git_archive_core_sha256": "8447b038f535bcf86fda8f3276568a3fb72fa7c271d0f65016a1d5f5e26de82e",
+    "blind_model_reviewers": 2,
+    "recognition_per_reviewer_per_condition": {
+      "motifs": {"correct": 3, "total": 3},
+      "surface_patterns": {"correct": 3, "total": 3}
+    },
+    "full_page_votes": {"revised": 1, "previous": 1},
+    "mobile_viewports_css_px": [[320, 740], [390, 844]],
+    "image_states": ["loading", "decoded", "failed"],
+    "maximum_price_or_button_edge_movement_css_px": {"revised": 0, "previous": 0}
+  },
+  "scope": "One generation per condition per brief. The final imagery revision was evaluated on one unseen pair. Preferences are model judgments; the letterpress pilot separately recorded one project-owner preference. Representative user success and completion times were not measured."
+}

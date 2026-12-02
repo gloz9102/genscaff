@@ -14,7 +14,7 @@ python -m unittest discover -s tools -p "test_*.py"
 python -m unittest discover -s plugins/genscaff/skills/genscaff/scripts -p "test_*.py"
 npm ci --omit=dev --prefix plugins/genscaff/skills/genscaff-release-audit/scripts
 npm audit --omit=dev --audit-level=moderate --prefix plugins/genscaff/skills/genscaff-release-audit/scripts
-python plugins/genscaff/skills/genscaff-release-audit/scripts/test_quality_gate.py
+python -m unittest discover -s plugins/genscaff/skills/genscaff-release-audit/scripts -p "test_*.py"
 ```
 
 The regression suite requires Chrome or Chromium. Set `CHROME_PATH` when automatic discovery fails.

@@ -11,7 +11,7 @@ Use this Strict protocol after the implementation and primary flow exist. Do not
 
 ## Evidence pass
 
-- Capture distinct desktop and mobile start, feedback, terminal, recovery, and focus states.
+- Capture the desktop and mobile start, feedback, terminal, recovery, and focus states in separate files. Within one viewport, recovery can restore exactly the same pixels as the start state.
 - Exercise every visible control and reconcile the runtime inventory.
 - Verify product or domain specificity, claim provenance, action continuity, recovery, keyboard operation, focus visibility, overflow, console state, and relevant long content.
 - Run source, computed-style, SVG/canvas, raster, network, and Lighthouse checks defined by the Strict gate.

@@ -18,6 +18,7 @@ from .report_profiles import (
     effective_standard_status,
     profile_template,
 )
+from .source import collect_audit_files
 
 
 def fail(errors: list[str], *, max_errors: int | None = None) -> int:
@@ -29,6 +30,12 @@ def fail(errors: list[str], *, max_errors: int | None = None) -> int:
         print(f"- ... {len(errors) - max_errors} additional error(s) omitted")
     print(f"ERROR_COUNT={len(errors)}")
     return 1
+
+
+def print_fingerprint(files: list[Path]) -> int:
+    print(f"SOURCE_FILE_COUNT={len(files)}")
+    print(f"SOURCE_FINGERPRINT={hard_gate.calculate_source_fingerprint(files)}")
+    return 0
 
 
 def main() -> int:
@@ -64,9 +71,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--fingerprint",
-        nargs="+",
+        nargs="*",
         type=Path,
-        help="Print the deterministic source fingerprint for one or more frontend source roots.",
+        help="With --report, fingerprint the exact audit inputs. With explicit roots, fingerprint authored sources.",
     )
     args = parser.parse_args()
 
@@ -86,6 +93,8 @@ def main() -> int:
         return 0
 
     if args.fingerprint:
+        if args.report:
+            parser.error("Use --fingerprint with either --report or explicit source roots")
         files: list[Path] = []
         for root in args.fingerprint:
             resolved = root.expanduser().resolve()
@@ -95,12 +104,10 @@ def main() -> int:
         files = sorted(set(files), key=lambda item: str(item).casefold())
         if not files:
             return fail(["No scannable frontend source files were found."])
-        print(f"SOURCE_FILE_COUNT={len(files)}")
-        print(f"SOURCE_FINGERPRINT={hard_gate.calculate_source_fingerprint(files)}")
-        return 0
+        return print_fingerprint(files)
 
     if not args.report:
-        parser.error("--report is required unless --init or --fingerprint is used")
+        parser.error("Provide --report, --init, or --fingerprint with explicit source roots")
 
     try:
         data = json.loads(args.report.read_text(encoding="utf-8"))
@@ -112,10 +119,20 @@ def main() -> int:
     if not isinstance(data, dict):
         return fail(["Report root must be a JSON object"], max_errors=args.max_errors)
 
+    if args.fingerprint is not None:
+        errors: list[str] = []
+        files = collect_audit_files(
+            data, args.report.resolve().parent, errors,
+            excluded_artifacts=hard_gate.internal_artifact_paths(data, args.report),
+        )
+        if errors:
+            return fail(errors, max_errors=args.max_errors)
+        return print_fingerprint(files)
+
     report_profile = (
         "legacy-strict" if data.get("schema_version") == SCHEMA_VERSION else data.get("profile")
     )
-    if report_profile in {"strict", "legacy-strict"} and not args.allow_active_browser_audit:
+    if report_profile in ("strict", "legacy-strict") and not args.allow_active_browser_audit:
         print("ACTIVE_BROWSER_AUDIT_SKIPPED_UNTRUSTED")
         return fail(
             ["Strict validation requires --allow-active-browser-audit for a trusted target"],

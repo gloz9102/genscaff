@@ -16,6 +16,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
+const { resolveChromiumPath } = require("./browser_runtime");
 
 const RUNNER_PATH = fs.realpathSync(__filename);
 const RUNNER_SHA256 = sha256(fs.readFileSync(RUNNER_PATH));
@@ -97,6 +98,12 @@ function assertConfig(config) {
   if (typeof config.source_fingerprint !== "string" || !config.source_fingerprint.trim()) {
     throw new Error("Config source_fingerprint is required");
   }
+  if (config.control_network_idle_timeout_ms !== undefined) {
+    const timeout = Number(config.control_network_idle_timeout_ms);
+    if (!Number.isInteger(timeout) || timeout < 0 || timeout > 120_000) {
+      throw new Error("Config control_network_idle_timeout_ms must be an integer from 0 to 120000");
+    }
+  }
   const flow = config.primary_flow;
   for (const key of ["selector", "feedback_selector", "terminal_selector", "recovery_selector"]) {
     if (!flow || typeof flow[key] !== "string" || !flow[key].trim()) {
@@ -104,13 +111,16 @@ function assertConfig(config) {
     }
   }
   if (config.viewports !== undefined) {
-    if (!Array.isArray(config.viewports) || config.viewports.length < 2) {
-      throw new Error("Config viewports must contain at least desktop and mobile entries");
+    if (!Array.isArray(config.viewports) || config.viewports.length !== 2) {
+      throw new Error("Config viewports must contain one desktop and one mobile entry");
     }
+    const names = new Set();
     for (const viewport of config.viewports) {
-      if (!viewport || !viewport.name || !Number.isInteger(viewport.width) || !Number.isInteger(viewport.height)) {
-        throw new Error("Each viewport needs name and integer width/height");
+      if (!viewport || !["desktop", "mobile"].includes(viewport.name) || names.has(viewport.name) ||
+          !Number.isInteger(viewport.width) || !Number.isInteger(viewport.height)) {
+        throw new Error("Each viewport needs a unique desktop or mobile name and integer width/height");
       }
+      names.add(viewport.name);
       if (viewport.width < 240 || viewport.height < 240) {
         throw new Error(`Viewport ${viewport.name} is too small`);
       }
@@ -130,6 +140,12 @@ function assertConfig(config) {
     }
     if (typeof scenario.selector !== "string" || !scenario.selector.trim()) {
       throw new Error(`Config control_scenarios[${index}].selector is required`);
+    }
+    if (scenario.viewports !== undefined &&
+        (!Array.isArray(scenario.viewports) || !scenario.viewports.length ||
+         scenario.viewports.some((name) => !["desktop", "mobile"].includes(name)) ||
+         new Set(scenario.viewports).size !== scenario.viewports.length)) {
+      throw new Error(`Config control_scenarios[${index}].viewports must list distinct desktop or mobile names`);
     }
     const action = scenario.action || "click";
     if (!["click", "fill", "select", "check", "press"].includes(action)) {
@@ -154,6 +170,10 @@ function assertConfig(config) {
     }
     if (!scenario.expected_selector && !scenario.expected_url_pattern && scenario.expected_value === undefined && scenario.expected_checked === undefined) {
       throw new Error(`Config control_scenarios[${index}] needs an observable expected outcome`);
+    }
+    if (scenario.stream_url !== undefined &&
+        (typeof scenario.stream_url !== "string" || !scenario.stream_url.trim() || !scenario.expected_selector?.trim())) {
+      throw new Error(`Config control_scenarios[${index}].stream_url needs a URL and an expected_selector`);
     }
     if (scenario.expected_url_pattern) {
       try {
@@ -690,23 +710,27 @@ async function inspectConfiguredSelectors(page, rawSpecs) {
 }
 
 function aggregateInventory(frameScans, field) {
-  const result = [];
-  const seen = new Set();
+  const items = new Map();
   for (const frame of frameScans) {
     if (!Array.isArray(frame[field])) continue;
     for (const item of frame[field]) {
       const identity = `${frame.frame_url}\u0000${item.selector}\u0000${item.accessible_name || item.text || ""}`;
-      if (seen.has(identity)) continue;
-      seen.add(identity);
-      result.push({ frame_url: frame.frame_url, ...item });
+      const previous = items.get(identity);
+      if (!previous) {
+        items.set(identity, { frame_url: frame.frame_url, ...item });
+      } else if (field === "controls") {
+        previous.disabled = previous.disabled && item.disabled;
+      }
     }
   }
-  return result;
+  return [...items.values()];
 }
 
 async function captureState(page, viewportName, stage, outputDirectory, scanLimits) {
-  const frames = await scanFrames(page);
-  const screenshot = await page.screenshot({ fullPage: true, animations: "disabled" });
+  const [frames, screenshot] = await Promise.all([
+    scanFrames(page),
+    page.screenshot({ fullPage: true }),
+  ]);
   const screenshotSha256 = sha256(screenshot);
   let screenshotPath = "";
   if (outputDirectory) {
@@ -754,6 +778,7 @@ async function performPrimaryFlow(page, config, viewportName, outputDirectory, s
   const feedbackTimeout = Number(flow.feedback_timeout_ms || 3000);
   const terminalTimeout = Number(flow.terminal_timeout_ms || 10000);
   const recoveryTimeout = Number(flow.recovery_timeout_ms || 5000);
+  const recoveredSelector = flow.recovered_selector || flow.selector;
   const states = [];
   await waitForVisible(page, flow.selector, clickTimeout, "primary");
   states.push(await captureState(page, viewportName, "start", outputDirectory, scanLimits));
@@ -764,7 +789,6 @@ async function performPrimaryFlow(page, config, viewportName, outputDirectory, s
   states.push(await captureState(page, viewportName, "terminal", outputDirectory, scanLimits));
   await waitForVisible(page, flow.recovery_selector, recoveryTimeout, "recovery control");
   await page.locator(flow.recovery_selector).first().click({ timeout: clickTimeout });
-  const recoveredSelector = flow.recovered_selector || flow.selector;
   await waitForVisible(page, recoveredSelector, recoveryTimeout, "recovered state");
   states.push(await captureState(page, viewportName, "recovery", outputDirectory, scanLimits));
   return {
@@ -878,16 +902,67 @@ async function asyncActivitySnapshot(page) {
   }).catch(() => ({ next_sequence: 0, overflow: true, records: [] }));
 }
 
-async function drainResponsePromises(responsePromises) {
-  const resources = [];
-  let cursor = 0;
-  while (cursor < responsePromises.length) {
-    const batch = responsePromises.slice(cursor);
-    cursor = responsePromises.length;
-    resources.push(...(await Promise.all(batch)).filter(Boolean));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-  return resources;
+function observePage(page, entryUrl, limits) {
+  const errors = { console: [], page: [], request: [] };
+  const responses = [];
+  const pending = new Map();
+  const streams = new Set();
+  const streamResponses = [];
+  let nextRequest = 0;
+  let lastRequestChange = Date.now();
+  const finishRequest = (request) => {
+    if (pending.delete(request)) lastRequestChange = Date.now();
+  };
+  page.on("console", (message) => {
+    if (["error", "assert", "warning"].includes(message.type())) {
+      errors.console.push({ type: message.type(), text: message.text(), location: message.location() });
+    }
+  });
+  page.on("pageerror", (error) => errors.page.push({ name: error.name, message: error.message, stack: error.stack || "" }));
+  page.on("request", (request) => {
+    pending.set(request, nextRequest++);
+    lastRequestChange = Date.now();
+  });
+  page.on("requestfinished", finishRequest);
+  page.on("requestfailed", (request) => {
+    finishRequest(request);
+    const failure = request.failure()?.errorText || "unknown";
+    if (streams.has(request) && failure === "net::ERR_ABORTED") return;
+    errors.request.push({
+      url: request.url(),
+      method: request.method(),
+      resource_type: request.resourceType(),
+      failure,
+    });
+  });
+  page.on("response", (response) => {
+    const request = response.request();
+    const headers = response.headers();
+    const contentType = String(headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    const streaming = response.status() >= 200 && response.status() < 300 &&
+      contentType === "text/event-stream" && ["eventsource", "fetch", "xhr"].includes(request.resourceType());
+    if (streaming) {
+      streams.add(request);
+      streamResponses.push({ url: response.url(), sequence: pending.get(request) });
+      finishRequest(request);
+    }
+    responses.push(collectResponse(response, entryUrl, limits, headers, contentType, streaming));
+  });
+  return {
+    errors,
+    requestMarker: () => nextRequest,
+    streamsSince: (marker) => [...new Set(streamResponses.filter((item) => item.sequence >= marker).map((item) => item.url))],
+    async waitForQuiet() {
+      const deadline = Date.now() + limits.maxResourceWaitMs;
+      while (pending.size || Date.now() - lastRequestChange < 500) {
+        if (Date.now() >= deadline) {
+          throw new Error(`Ordinary network requests did not settle within ${limits.maxResourceWaitMs} ms`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    },
+    readResponses: () => Promise.all(responses),
+  };
 }
 
 function compileExpectedUrlPattern(raw) {
@@ -908,23 +983,8 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
   });
   await context.addInitScript({ content: INIT_SCRIPT });
   const page = await context.newPage();
-  const consoleErrors = [];
-  const pageErrors = [];
-  const requestErrors = [];
-  const responsePromises = [];
-  page.on("console", (message) => {
-    if (["error", "assert", "warning"].includes(message.type())) {
-      consoleErrors.push({ type: message.type(), text: message.text(), location: message.location() });
-    }
-  });
-  page.on("pageerror", (error) => pageErrors.push({ name: error.name, message: error.message, stack: error.stack || "" }));
-  page.on("requestfailed", (request) => requestErrors.push({
-    url: request.url(),
-    method: request.method(),
-    resource_type: request.resourceType(),
-    failure: request.failure()?.errorText || "unknown",
-  }));
-  page.on("response", (response) => responsePromises.push(collectResponse(response, entryUrl, limits)));
+  const network = observePage(page, entryUrl, limits);
+  const { console: consoleErrors, page: pageErrors, request: requestErrors } = network.errors;
   const scenarioId = String(scenario.id || `control-${scenarioIndex + 1}`);
   const stagePrefix = `control-${String(scenarioIndex + 1).padStart(3, "0")}`;
   const timeout = Number(scenario.timeout_ms || 5000);
@@ -943,6 +1003,8 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
   let targetStateAfter = null;
   let asyncActivityBefore = null;
   let asyncActivityAfter = null;
+  let streamMarker = null;
+  let expectedStreamUrl = "";
   let resources = [];
   let errorMessage = "";
   try {
@@ -955,7 +1017,6 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
     if (config.wait_for_selector) {
       await waitForVisible(page, config.wait_for_selector, Number(config.navigation_timeout_ms || 15000), "application readiness");
     }
-    await page.addStyleTag({ content: "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;scroll-behavior:auto!important}" });
     await prepareScenarioState(page, config, setup);
     const locator = page.locator(scenario.selector);
     matchedCount = await locator.count();
@@ -969,6 +1030,14 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
     asyncActivityBefore = await asyncActivitySnapshot(page);
     if (disabled) throw new Error(`Control is disabled: ${scenario.selector}`);
 
+    if (scenario.stream_url) {
+      const expected = new URL(scenario.stream_url, page.url());
+      if (!["http:", "https:"].includes(expected.protocol)) {
+        throw new Error("Control scenario stream_url must resolve to an HTTP(S) URL");
+      }
+      expectedStreamUrl = expected.href;
+    }
+    streamMarker = network.requestMarker();
     await performScenarioAction(target, scenario, timeout);
     if (scenario.expected_selector) {
       await waitForVisible(page, scenario.expected_selector, timeout, "control scenario expected state");
@@ -978,9 +1047,7 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
     }
     const observationMs = Math.max(750, Number(scenario.settle_ms || config.control_settle_ms || 0));
     await page.waitForTimeout(observationMs);
-    await page.waitForLoadState("networkidle", {
-      timeout: Math.max(3000, Number(config.control_network_idle_timeout_ms || 0)),
-    });
+    await network.waitForQuiet();
     asyncActivityAfter = await asyncActivitySnapshot(page);
   } catch (error) {
     errorMessage = String(error.message || error);
@@ -997,7 +1064,7 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
     errorMessage = errorMessage ? `${errorMessage}; ${message}` : message;
   } finally {
     if (!asyncActivityAfter) asyncActivityAfter = await asyncActivitySnapshot(page);
-    resources = await drainResponsePromises(responsePromises);
+    resources = await network.readResponses();
     await context.close();
   }
 
@@ -1027,6 +1094,7 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
   const pendingActionAsync = (asyncActivityAfter?.records || []).filter(
     (record) => Number(record.sequence) >= asyncMarker && record.active === true
   );
+  const streamUrls = streamMarker === null ? [] : network.streamsSince(streamMarker);
   const failures = [];
   if (matchedCount !== 1) failures.push(`control selector matched ${matchedCount} elements instead of exactly one`);
   if (disabled === true) failures.push("control is disabled");
@@ -1036,6 +1104,8 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
   if (!expectedUrlPassed) failures.push("expected URL pattern did not transition from unmatched to matched");
   if (!expectedValuePassed) failures.push("expected value was already present or was not produced by the action");
   if (!expectedCheckedPassed) failures.push("expected checked state was already present or was not produced by the action");
+  if (streamUrls.length && !expectedStreamUrl) failures.push("action opened an event stream without declaring stream_url and expected_selector");
+  if (expectedStreamUrl && !streamUrls.includes(expectedStreamUrl)) failures.push("action did not open the declared event stream");
   if (asyncActivityAfter?.overflow) failures.push("action async-activity evidence overflowed");
   if (pendingActionAsync.length) failures.push(`action left ${pendingActionAsync.length} unsettled timer or animation task(s)`);
   if (consoleErrors.length) failures.push(`action emitted ${consoleErrors.length} console warning/error(s)`);
@@ -1055,6 +1125,9 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
       expected_url_pattern: scenario.expected_url_pattern || "",
       expected_value: scenario.expected_value ?? null,
       expected_checked: scenario.expected_checked ?? null,
+      stream_url: scenario.stream_url || "",
+      stream_url_resolved: expectedStreamUrl,
+      stream_urls: streamUrls,
       matched_count: matchedCount,
       disabled,
       expected_selector_visible_before: expectedSelectorVisibleBefore,
@@ -1081,12 +1154,22 @@ async function runControlScenario(browser, config, entryUrl, viewport, scenario,
   };
 }
 
-async function collectResponse(response, entryUrl, limits) {
+async function collectResponse(response, entryUrl, limits, headers, contentType, streaming) {
   const url = response.url();
   const firstParty = isFirstParty(url, entryUrl);
-  const headers = await response.allHeaders().catch(() => ({}));
-  const contentType = String(headers["content-type"] || "").split(";")[0].trim().toLowerCase();
   const status = response.status();
+  if (streaming) {
+    return {
+      url,
+      first_party: firstParty,
+      status,
+      resource_type: response.request().resourceType(),
+      content_type: contentType,
+      response_mode: "event-stream",
+      scan_findings: [],
+      data_uris: [],
+    };
+  }
   if (status >= 300 && status < 400) {
     const empty = Buffer.alloc(0);
     return {
@@ -1109,8 +1192,17 @@ async function collectResponse(response, entryUrl, limits) {
     };
   }
   let body;
+  let timeout;
   try {
-    body = await response.body();
+    body = await Promise.race([
+      response.body(),
+      new Promise((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error(`Response body could not be collected within ${limits.maxResourceWaitMs} ms`)),
+          limits.maxResourceWaitMs
+        );
+      }),
+    ]);
   } catch (error) {
     return {
       url,
@@ -1128,6 +1220,8 @@ async function collectResponse(response, entryUrl, limits) {
       scan_findings: [],
       data_uris: [],
     };
+  } finally {
+    clearTimeout(timeout);
   }
   const clipped = body.subarray(0, limits.maxResourceBodyBytes);
   const textual = isTextualContentType(contentType, url);
@@ -1159,23 +1253,7 @@ async function runViewport(browser, config, entryUrl, viewport, outputDirectory,
   });
   await context.addInitScript({ content: INIT_SCRIPT });
   const page = await context.newPage();
-  const consoleErrors = [];
-  const pageErrors = [];
-  const requestErrors = [];
-  const responsePromises = [];
-  page.on("console", (message) => {
-    if (["error", "assert", "warning"].includes(message.type())) {
-      consoleErrors.push({ type: message.type(), text: message.text(), location: message.location() });
-    }
-  });
-  page.on("pageerror", (error) => pageErrors.push({ name: error.name, message: error.message, stack: error.stack || "" }));
-  page.on("requestfailed", (request) => requestErrors.push({
-    url: request.url(),
-    method: request.method(),
-    resource_type: request.resourceType(),
-    failure: request.failure()?.errorText || "unknown",
-  }));
-  page.on("response", (response) => responsePromises.push(collectResponse(response, entryUrl, limits)));
+  const network = observePage(page, entryUrl, limits);
 
   const route = defaultRouteUrl(entryUrl, Boolean(config.allow_non_default_route));
   try {
@@ -1187,7 +1265,6 @@ async function runViewport(browser, config, entryUrl, viewport, outputDirectory,
     if (config.wait_for_selector) {
       await waitForVisible(page, config.wait_for_selector, Number(config.navigation_timeout_ms || 15000), "application readiness");
     }
-    await page.addStyleTag({ content: "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;scroll-behavior:auto!important}" });
     const domainSignals = await inspectConfiguredSelectors(page, config.domain_signal_selectors || []);
     const decisionSignals = await inspectConfiguredSelectors(page, config.decision_selectors || []);
     const primaryFlow = await performPrimaryFlow(page, config, viewport.name, outputDirectory, limits);
@@ -1203,18 +1280,20 @@ async function runViewport(browser, config, entryUrl, viewport, outputDirectory,
     );
     const controlScenarioRuns = [];
     for (const [scenarioIndex, scenario] of (config.control_scenarios || []).entries()) {
+      if (scenario.viewports && !scenario.viewports.includes(viewport.name)) continue;
       controlScenarioRuns.push(
         await runControlScenario(browser, config, entryUrl, viewport, scenario, scenarioIndex, outputDirectory, limits)
       );
     }
+    await network.waitForQuiet();
     const resources = [
-      ...(await drainResponsePromises(responsePromises)),
+      ...(await network.readResponses()),
       ...controlScenarioRuns.flatMap((run) => run.resources || []),
     ];
     const deduplicatedResources = [];
     const resourceKeys = new Set();
     for (const resource of resources) {
-      const key = `${resource.url}\u0000${resource.sha256}`;
+      const key = `${resource.url}\u0000${resource.response_mode || resource.sha256}`;
       if (resourceKeys.has(key)) continue;
       resourceKeys.add(key);
       deduplicatedResources.push(resource);
@@ -1260,9 +1339,9 @@ async function runViewport(browser, config, entryUrl, viewport, outputDirectory,
       first_party_resources: deduplicatedResources.filter((resource) => resource.first_party),
       external_resources: deduplicatedResources.filter((resource) => !resource.first_party),
       errors: {
-        console: [...consoleErrors, ...controlScenarioRuns.flatMap((run) => run.errors?.console || [])],
-        page: [...pageErrors, ...controlScenarioRuns.flatMap((run) => run.errors?.page || [])],
-        request: [...requestErrors, ...controlScenarioRuns.flatMap((run) => run.errors?.request || [])],
+        console: [...network.errors.console, ...controlScenarioRuns.flatMap((run) => run.errors?.console || [])],
+        page: [...network.errors.page, ...controlScenarioRuns.flatMap((run) => run.errors?.page || [])],
+        request: [...network.errors.request, ...controlScenarioRuns.flatMap((run) => run.errors?.request || [])],
       },
     };
   } finally {
@@ -1270,7 +1349,7 @@ async function runViewport(browser, config, entryUrl, viewport, outputDirectory,
   }
 }
 
-async function launchBrowser(config) {
+async function launchBrowser(config, configDir) {
   let playwright;
   try {
     playwright = require("playwright");
@@ -1278,16 +1357,9 @@ async function launchBrowser(config) {
     throw new Error(`Playwright is required but could not be loaded: ${error.message || error}`);
   }
   const options = { headless: true, args: Array.isArray(config.browser_args) ? config.browser_args : [] };
-  if (config.executable_path) options.executablePath = config.executable_path;
-  try {
-    return await playwright.chromium.launch(options);
-  } catch (firstError) {
-    const chrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-    if (!options.executablePath && fs.existsSync(chrome)) {
-      return playwright.chromium.launch({ ...options, executablePath: chrome });
-    }
-    throw firstError;
-  }
+  const executablePath = resolveChromiumPath(config, configDir, "executable_path");
+  if (executablePath) options.executablePath = executablePath;
+  return playwright.chromium.launch(options);
 }
 
 async function main() {
@@ -1300,13 +1372,19 @@ async function main() {
   const config = loaded.value;
   assertConfig(config);
   const entryUrl = resolveEntryUrl(config.entry_url, loaded.configDir);
-  const outputDirectory = resolveOutputDirectory(config.output_dir, loaded.configDir);
-  if (outputDirectory) fs.mkdirSync(outputDirectory, { recursive: true });
+  const runId = crypto.randomUUID();
+  const outputRoot = resolveOutputDirectory(config.output_dir, loaded.configDir);
+  const outputDirectory = outputRoot && path.join(outputRoot, runId);
+  if (outputDirectory) {
+    fs.mkdirSync(outputRoot, { recursive: true });
+    fs.mkdirSync(outputDirectory);
+  }
   const limits = {
     maxResourceBodyBytes: Math.max(16384, Number(config.max_resource_body_bytes || 1024 * 1024)),
     maxDecodedBytes: Math.max(4096, Number(config.max_decoded_data_uri_bytes || 512 * 1024)),
+    maxResourceWaitMs: Math.max(3000, Number(config.control_network_idle_timeout_ms || 0)),
   };
-  const browser = await launchBrowser(config);
+  const browser = await launchBrowser(config, loaded.configDir);
   const startedAt = new Date().toISOString();
   try {
     const browserVersion = browser.version();
@@ -1322,7 +1400,7 @@ async function main() {
     const bundle = {
       schema_version: 1,
       generated_by: "genscaff-live-audit-v1",
-      run_id: crypto.randomUUID(),
+      run_id: runId,
       started_at: startedAt,
       completed_at: new Date().toISOString(),
       runner: { path: RUNNER_PATH, sha256: RUNNER_SHA256 },

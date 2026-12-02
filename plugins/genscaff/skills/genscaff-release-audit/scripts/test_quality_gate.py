@@ -14,6 +14,7 @@ import struct
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -336,6 +337,7 @@ def build_valid_report(root: Path) -> tuple[dict[str, object], Path]:
     if completed.returncode != 0:
         raise RuntimeError(f"Live fixture audit failed: {completed.stderr}")
     live_bundle = json.loads(completed.stdout)
+    evidence_dir /= live_bundle["run_id"]
 
     desktop = evidence_dir / "desktop-start.png"
     mobile = evidence_dir / "mobile-start.png"
@@ -1527,6 +1529,7 @@ class QualityGateTests(unittest.TestCase):
         cls.temp_dir = tempfile.TemporaryDirectory(prefix="quality-gate-test-")
         cls.fixture_root = Path(cls.temp_dir.name)
         build_valid_report(cls.fixture_root)
+        cls.live_bundle_path = next((cls.fixture_root / "live-evidence").glob("*/live-audit-bundle.json"))
         cls.baseline_files = {}
         for path in cls.fixture_root.rglob("*"):
             if path.is_file():
@@ -1559,7 +1562,7 @@ class QualityGateTests(unittest.TestCase):
             os.utime(path, ns=(atime_ns, mtime_ns))
         self.report_path = self.root / "report.json"
         self.report = read_json(self.report_path)
-        self.live_bundle = read_json(self.root / "live-evidence" / "live-audit-bundle.json")
+        self.live_bundle = read_json(self.live_bundle_path)
         self.lighthouse_bundle = read_json(self.root / "lighthouse.json")
 
     def errors(self) -> list[str]:
@@ -1799,6 +1802,7 @@ class QualityGateTests(unittest.TestCase):
                 if item["selector"] != "#show-cost"
             ]
         self.live_bundle["config"]["sha256"] = config_digest
+        write_json(self.live_bundle_path, self.live_bundle)
 
         lighthouse_path = Path(self.report["measurements"]["lighthouse"]["report"])
         lighthouse = read_json(lighthouse_path)
@@ -2547,6 +2551,255 @@ document.querySelector('#schedule-late').onclick=()=>{{const result=document.cre
     def test_legacy_boolean_only_report_fails(self) -> None:
         self.report = {"checks": {key: True for key in gate.REQUIRED_CHECKS}}
         self.assert_has_error("schema_version")
+
+
+class BrowserRuntimeTests(unittest.TestCase):
+    def run_browser(self, root: Path, config: dict[str, object]) -> dict[str, object]:
+        config_path = root / "live.json"
+        write_json(config_path, config)
+        completed = subprocess.run(
+            ["node", str(Path(__file__).resolve().with_name("live_audit.js")), "--config", str(config_path)],
+            cwd=root,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        return json.loads(completed.stdout)
+
+    def live_config(self, entry_url: str) -> dict[str, object]:
+        return {
+            "schema_version": 1,
+            "entry_url": entry_url,
+            "source_fingerprint": "a" * 64,
+            "output_dir": "evidence",
+            "primary_flow": {
+                "selector": "#reserve",
+                "feedback_selector": "#waiting",
+                "terminal_selector": "#receipt",
+                "recovery_selector": "#reset",
+            },
+        }
+
+    def primary_captures(self, bundle: dict[str, object]) -> list[dict[str, object]]:
+        captures = []
+        for viewport in bundle["viewports"]:
+            for state in viewport["primary_flow"]["states"]:
+                artifact = Path(state["screenshot_path"])
+                width, height = struct.unpack(">II", artifact.read_bytes()[16:24])
+                captures.append({
+                    "artifact": str(artifact),
+                    "sha256": state["screenshot_sha256"],
+                    "width": width,
+                    "height": height,
+                    "viewport": viewport["name"],
+                    "route": state["url"],
+                    "state": state["stage"],
+                    "checkpoint": f"primary-{state['stage']}",
+                    "captured_at": state["captured_at"],
+                })
+        return sorted(captures, key=lambda item: item["captured_at"])
+
+    def test_scoped_controls_and_identical_recovery_allow_an_independent_reaudit(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="genscaff-browser-scope-") as directory:
+            root = Path(directory)
+            (root / "index.html").write_text(
+                """<!doctype html><html lang="en"><head><meta charset="UTF-8">
+<title>Workspace reservation</title><style>
+#menu {display:none} @media (max-width:600px) {#menu {display:inline-block}}
+#motion {transform:translateX(0);transition:transform 400ms ease}
+#motion:not([hidden]) {display:inline-block}
+#motion.working {transform:translateX(8px)}
+</style></head><body><main><h1>Workspace reservation</h1>
+<p>Reserve a workspace near the conference hall and check whether the requested seat
+is available before making a reservation for your upcoming visit.</p>
+<button id="reserve">Reserve workspace</button>
+<p><span id="waiting" role="status">Ready to reserve</span><span id="motion" hidden> Checking available seats</span></p>
+<section id="receipt" hidden><p>Reservation confirmed</p><time id="reserved-at"></time>
+<button id="reset">Clear reservation</button></section>
+<button id="export" disabled>Export reservation</button><p id="export-result" hidden>Reservation export ready</p>
+<button id="menu">Open reservation menu</button><p id="menu-result" hidden>Reservation navigation</p></main>
+<script>
+const waiting = document.querySelector('#waiting');
+const motion = document.querySelector('#motion');
+const receipt = document.querySelector('#receipt');
+const exportButton = document.querySelector('#export');
+const reservedAt = document.querySelector('#reserved-at');
+document.querySelector('#reserve').onclick = () => {
+  waiting.textContent = 'Checking availability';
+  motion.hidden = false;
+  getComputedStyle(motion).transform;
+  motion.classList.add('working');
+};
+motion.addEventListener('transitionend', () => {
+  if (!motion.classList.contains('working')) return;
+  waiting.textContent = 'Availability confirmed';
+  motion.hidden = true;
+  receipt.hidden = false;
+  reservedAt.textContent = new Date().toISOString();
+  exportButton.disabled = false;
+});
+document.querySelector('#reset').onclick = () => {
+  waiting.textContent = 'Ready to reserve';
+  receipt.hidden = true;
+  reservedAt.textContent = '';
+  motion.removeAttribute('class');
+  exportButton.disabled = true;
+};
+exportButton.onclick = () => {document.querySelector('#export-result').hidden = false};
+document.querySelector('#menu').onclick = () => {document.querySelector('#menu-result').hidden = false};
+</script></body></html>""",
+                encoding="utf-8",
+            )
+            config = self.live_config("index.html")
+            config["control_scenarios"] = [
+                {"selector": "#export", "setup": "primary-terminal", "expected_selector": "#export-result"},
+                {"selector": "#menu", "viewports": ["mobile"], "expected_selector": "#menu-result"},
+            ]
+            reviewed = self.run_browser(root, config)
+            fresh = self.run_browser(root, config)
+            self.assertNotEqual(reviewed["run_id"], fresh["run_id"])
+            for saved, observed in zip(reviewed["viewports"], fresh["viewports"]):
+                start, _, terminal, recovered = saved["primary_flow"]["states"]
+                for digest in ("dom_sha256", "visible_text_sha256", "screenshot_sha256"):
+                    self.assertEqual(start[digest], recovered[digest])
+                self.assertNotEqual(terminal["screenshot_sha256"], observed["primary_flow"]["states"][2]["screenshot_sha256"])
+                self.assertEqual(terminal["screenshot_sha256"], sha256(Path(terminal["screenshot_path"])))
+                controls = {control["selector"]: control for control in observed["controls"]}
+                self.assertFalse(controls["#export"]["disabled"])
+                scenarios = {scenario["selector"]: scenario for scenario in observed["control_scenarios"]}
+                self.assertTrue(scenarios["#export"]["passed"], scenarios["#export"]["error"])
+                self.assertEqual(observed["name"] == "mobile", "#menu" in scenarios)
+                if "#menu" in scenarios:
+                    self.assertTrue(scenarios["#menu"]["passed"], scenarios["#menu"]["error"])
+
+            manifest_path = root / "captures.json"
+            content_path = root / "content.json"
+            write_json(content_path, {"visible_claims": []})
+            report = {
+                "action_trace": {"control_inventory": [
+                    {"selector": "#reserve", "accessible_name": "Reserve workspace", "role": "primary", "behavior": "functional"},
+                    {"selector": "#reset", "accessible_name": "Clear reservation", "role": "secondary", "behavior": "functional"},
+                    {"selector": "#export", "accessible_name": "Export reservation", "role": "secondary", "behavior": "functional"},
+                    {"selector": "#menu", "accessible_name": "Open reservation menu", "role": "secondary", "behavior": "functional", "viewports": ["mobile"]},
+                ]},
+                "implementation_audit": {"capture_manifest": str(manifest_path), "content_manifest": str(content_path)},
+            }
+
+            def evidence_errors(runner_bundle, records):
+                write_json(manifest_path, {
+                    "schema_version": 1,
+                    "generated_by": gate.hard_gate.CAPTURE_GENERATOR,
+                    "source_fingerprint": config["source_fingerprint"],
+                    "captures": sorted(records, key=lambda item: item["captured_at"]),
+                })
+                errors = []
+                captures, _ = gate.hard_gate.validate_capture_manifest(report, root, config["source_fingerprint"], errors)
+                gate.hard_gate.validate_live_audit_bundle(
+                    runner_bundle, config, root / "live.json", report, root, config["source_fingerprint"], captures, errors
+                )
+                return errors
+
+            records = self.primary_captures(reviewed)
+            self.assertEqual([], evidence_errors(fresh, records))
+            mixed = [*records[:-1], self.primary_captures(fresh)[-1]]
+            self.assertIn("Primary captures must reference one live audit run", evidence_errors(fresh, mixed))
+
+            legacy = []
+            for record in records:
+                original = Path(record["artifact"])
+                flat = original.parent.parent / original.name
+                flat.write_bytes(original.read_bytes())
+                legacy.append({**record, "artifact": str(flat)})
+            self.assertEqual([], evidence_errors(reviewed, legacy))
+
+    def test_event_stream_has_visible_result_and_an_open_ordinary_response_fails(self) -> None:
+        page = b"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Live seats</title></head>
+<body><main><h1>Workspace reservation</h1><button id="reserve">Reserve workspace</button>
+<p id="waiting" hidden>Checking availability.</p><section id="receipt" hidden>Reservation ready.
+<button id="reset">Clear reservation</button></section>
+<button id="updates">Receive live updates</button><button id="undeclared">Open other updates</button>
+<button id="ordinary">Request a seat list</button>
+<p id="updated" hidden>Seat availability received.</p><p id="requested" hidden>Seat list requested.</p></main>
+<script>
+const waiting = document.querySelector('#waiting');
+const receipt = document.querySelector('#receipt');
+document.querySelector('#reserve').onclick = () => {
+  waiting.hidden = false;
+  setTimeout(() => {waiting.hidden = true; receipt.hidden = false}, 350);
+};
+document.querySelector('#reset').onclick = () => {receipt.hidden = true};
+function receiveUpdates() {
+  const source = new EventSource('/events');
+  source.onmessage = () => {document.querySelector('#updated').hidden = false};
+}
+document.querySelector('#updates').onclick = receiveUpdates;
+document.querySelector('#undeclared').onclick = receiveUpdates;
+document.querySelector('#ordinary').onclick = () => {
+  fetch('/ordinary').then(response => response.text());
+  document.querySelector('#requested').hidden = false;
+};
+const initialFeed = new EventSource('/initial-events');
+initialFeed.onmessage = () => {};
+</script></body></html>"""
+        release = threading.Event()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path in ("/events", "/initial-events", "/ordinary"):
+                    is_stream = self.path != "/ordinary"
+                    if self.path == "/initial-events":
+                        time.sleep(0.8)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream" if is_stream else "text/plain")
+                    self.end_headers()
+                    self.wfile.write(b"data: Ready\n\n" if is_stream else b"Pending")
+                    self.wfile.flush()
+                    release.wait(35)
+                elif self.path == "/":
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(page)))
+                    self.end_headers()
+                    self.wfile.write(page)
+                else:
+                    self.send_response(204)
+                    self.end_headers()
+
+            def log_message(self, *_):
+                pass
+
+        with tempfile.TemporaryDirectory(prefix="genscaff-browser-stream-") as directory:
+            with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+                worker = threading.Thread(target=server.serve_forever)
+                worker.start()
+                try:
+                    url = f"http://127.0.0.1:{server.server_port}"
+                    config = self.live_config(url + "/")
+                    config["control_scenarios"] = [
+                        {"selector": "#updates", "viewports": ["mobile"], "stream_url": "/events", "expected_selector": "#updated"},
+                        {"selector": "#undeclared", "viewports": ["mobile"], "expected_selector": "#updated"},
+                        {"selector": "#ordinary", "viewports": ["mobile"], "expected_selector": "#requested"},
+                    ]
+                    bundle = self.run_browser(Path(directory), config)
+                finally:
+                    release.set()
+                    server.shutdown()
+                    worker.join()
+            mobile = next(item for item in bundle["viewports"] if item["name"] == "mobile")
+            scenarios = {scenario["selector"]: scenario for scenario in mobile["control_scenarios"]}
+            self.assertTrue(scenarios["#updates"]["passed"], scenarios["#updates"]["error"])
+            self.assertEqual([url + "/events"], scenarios["#updates"]["stream_urls"])
+            self.assertTrue(scenarios["#updates"]["expected_selector_visible_after"])
+            self.assertFalse(scenarios["#undeclared"]["passed"])
+            self.assertIn("without declaring stream_url", scenarios["#undeclared"]["error"])
+            self.assertFalse(scenarios["#ordinary"]["passed"])
+            self.assertIn("Ordinary network requests did not settle", scenarios["#ordinary"]["error"])
+            stream = next(resource for resource in mobile["first_party_resources"] if resource["url"] == url + "/events")
+            self.assertEqual("event-stream", stream["response_mode"])
+            self.assertNotIn("sha256", stream)
+            self.assertTrue(any(resource["url"] == url + "/initial-events" for resource in mobile["first_party_resources"]))
 
 
 if __name__ == "__main__":

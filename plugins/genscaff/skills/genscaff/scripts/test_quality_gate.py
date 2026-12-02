@@ -65,6 +65,19 @@ class StandardTests(unittest.TestCase):
             root = Path(directory)
             self.assertEqual([], gate.validate(self.valid(root), root / "report.json"))
 
+    def test_render_allows_scrollbar_gutter_and_rejects_invalid_widths(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = root / "report.json"
+            value = self.valid(root, "VERIFIED_RENDER")
+            runtime = value["runtime_checks"]["desktop"]
+            runtime.update(inner_width=1440, scroll_width=1425)
+            self.assertEqual([], gate.validate(value, report))
+            for inner, scroll in ((1440, 1441), (1440, 0), (0, 0), (1440, None), (True, True), ("1440", 1425)):
+                with self.subTest(inner=inner, scroll=scroll):
+                    runtime.update(inner_width=inner, scroll_width=scroll)
+                    self.assertIn("runtime_checks.desktop has missing width or horizontal overflow", gate.validate(value, report))
+
     def test_standard_baseline_requires_state_and_accessibility_evidence(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -146,7 +159,9 @@ class StandardTests(unittest.TestCase):
 
     def test_legacy_v5_status_is_conservatively_migrated(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory) / "captures"
+            root.mkdir()
+            report = root / "report.json"
             current = self.valid(root)
             legacy = {
                 "schema_version": 5,
@@ -160,10 +175,22 @@ class StandardTests(unittest.TestCase):
                 "loading_experience": current["loading_experience"],
                 "notes": [],
             }
-            migrated, notice = gate.normalize(legacy)
+            for states in legacy["evidence"].values():
+                for item in states.values():
+                    item["artifact"] = str(root / item["artifact"])
+            report.write_text(json.dumps(legacy), encoding="utf-8")
+            completed = subprocess.run([sys.executable, str(Path(gate.__file__)), "--report", str(report)], capture_output=True, text=True)
+            self.assertEqual(0, completed.returncode, completed.stderr)
+            migrated, notice = gate.normalize(legacy, report)
             self.assertEqual("VERIFIED_KEYBOARD_FLOW", migrated["completion_status"])
             self.assertEqual("SCHEMA_V5_MIGRATED_CONSERVATIVELY", notice)
-            self.assertEqual([], gate.validate(migrated, root / "report.json"))
+            self.assertEqual("desktop-focus.png", migrated["evidence"]["desktop"]["focus"]["artifact"])
+            self.assertEqual([], gate.validate(migrated, report))
+            outside = root.parent / "outside.png"
+            png(outside, 35)
+            legacy["evidence"]["desktop"]["focus"]["artifact"] = str(outside)
+            migrated, _ = gate.normalize(legacy, report)
+            self.assertIn("evidence.desktop.focus.artifact must be a readable in-root PNG", gate.validate(migrated, report))
 
     def test_future_schema_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
