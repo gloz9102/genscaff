@@ -2608,6 +2608,8 @@ class BrowserRuntimeTests(unittest.TestCase):
                 """<!doctype html><html lang="en"><head><meta charset="UTF-8">
 <title>Workspace reservation</title><style>
 #menu {display:none} @media (max-width:600px) {#menu {display:inline-block}}
+/* Clip glyph overhang consistently on the first paint and after a status update. */
+#waiting {display:inline-block;overflow:clip}
 #motion {transform:translateX(0);transition:transform 400ms ease}
 #motion:not([hidden]) {display:inline-block}
 #motion.working {transform:translateX(8px)}
@@ -2663,7 +2665,7 @@ document.querySelector('#menu').onclick = () => {document.querySelector('#menu-r
             for saved, observed in zip(reviewed["viewports"], fresh["viewports"]):
                 start, _, terminal, recovered = saved["primary_flow"]["states"]
                 for digest in ("dom_sha256", "visible_text_sha256", "screenshot_sha256"):
-                    self.assertEqual(start[digest], recovered[digest])
+                    self.assertEqual(start[digest], recovered[digest], f"{saved['name']} recovery differs in {digest}")
                 self.assertNotEqual(terminal["screenshot_sha256"], observed["primary_flow"]["states"][2]["screenshot_sha256"])
                 self.assertEqual(terminal["screenshot_sha256"], sha256(Path(terminal["screenshot_path"])))
                 controls = {control["selector"]: control for control in observed["controls"]}
