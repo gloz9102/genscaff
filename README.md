@@ -6,7 +6,7 @@
 
 Genscaff is a Codex plugin for building, improving, and verifying browser frontends. Invoke it explicitly to turn requirements into responsive UI with working interactions.
 
-**New in 2.6.0.** Standard compares layouts using the same content and actions. When customers choose by appearance, it checks whether they can tell the items apart at thumbnail size and whether mobile prices and selection buttons stay in place as images load or fail. [Version history](docs/version-history.md#260) · [Thumbnail examples](plugins/genscaff/skills/genscaff/assets/calibration/item-thumbnails.webp)
+**New in 2.6.5.** On Korean screens, Genscaff compares typefaces using the actual heading, price and button label. It checks whether the price and action still fit when text grows or the web font fails to load. [Korean web typography study (한국어)](docs/korean-web-typography.ko.md) · [Three-face specimen](plugins/genscaff/skills/genscaff/assets/calibration/korean-type-specimen.webp)
 
 ## Principles
 
@@ -24,7 +24,7 @@ codex plugin marketplace add gloz9102/genscaff --ref main
 codex plugin add genscaff@genscaff-public
 ```
 
-To install this exact version, use `--ref v2.6.0` in the first command.
+To install this exact version, use `--ref v2.6.5` in the first command.
 
 Restart Codex or open a new task. Neither skill is invoked implicitly.
 
@@ -79,6 +79,7 @@ This is an independent community project, not affiliated with or endorsed by Ope
 | Document | Contents |
 |---|---|
 | [Workflow details](docs/workflow-details.md) | Design selection, preservation, classification, evidence, runtime and permissions |
+| [Korean web typography study (한국어)](docs/korean-web-typography.ko.md) | Fonts observed on Korean sites, role-based choices and a rendered type comparison |
 | [Development](docs/development.md) | Repository layout, tests, evaluation harness, and distribution packages |
 | [Version history](docs/version-history.md) | Version changes, internal refactoring, and historical evaluation limits |
 | [Earlier Quick examples](docs/v2.2-quick-examples.md) | Dashboard and landing samples |

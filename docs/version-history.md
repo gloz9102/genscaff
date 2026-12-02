@@ -4,6 +4,12 @@
 
 Version changes and evaluation context moved from the README. Historical claims retain their original scope. Published versions are listed in [GitHub Releases](https://github.com/gloz9102/genscaff/releases).
 
+## 2.6.5
+
+December 2, 2026. Quick and Standard now consult the Korean typography guide when selecting or changing type for Hangul. The guide compares UI sans and editorial serif candidates using the product’s own labels, prices and paragraphs. The accompanying study identifies the faces actually rendered on six Korean pages. A specimen sets the same content in Pretendard, SUIT and Noto Serif KR. [Field study (한국어)](korean-web-typography.ko.md) · [Packaged guide](../plugins/genscaff/skills/genscaff/references/korean-web-typography.md)
+
+In a bookstore pickup card, Quick corrected the CSS family used for an existing SUIT file. Independent Chromium checks covered three viewport widths, two root text sizes and both successful and blocked font requests. All 12 combinations kept the price and action visible and returned keyboard focus after changing the pickup date. [Evaluation summary](../evals/baselines/v2.6.5.json)
+
 ## 2.6.0
 
 December 2, 2026. Standard compares two working designs with the same facts, source media, controls and starting state. Three illustrated examples cover seat pricing, an exception queue and editing a reservation. Verification follows the user through correction, cancellation and focus return. [Calibration examples](../examples/uiux-calibration/README.md)

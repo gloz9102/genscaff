@@ -4,6 +4,12 @@
 
 README에서 이관한 버전별 변경과 평가 배경입니다. 과거 관찰 결과는 당시 검증 범위로 해석합니다. 게시된 버전은 [GitHub Releases](https://github.com/gloz9102/genscaff/releases)에서 확인할 수 있습니다.
 
+## 2.6.5
+
+2026년 12월 2일. Quick과 Standard에서 한글 서체를 선정하거나 바꿀 때 한국 웹 폰트 가이드를 적용합니다. 예약·쇼핑 화면은 실제 가격과 버튼으로 고딕 후보를 비교하고, 긴 글은 제목과 문단에 부리체를 대입해 줄바꿈과 가독성을 확인합니다. 국내 공개 페이지 여섯 곳에서 실제로 렌더링된 서체를 조사하고, 같은 문구를 Pretendard·SUIT·Noto Serif KR로 조판한 견본을 담았습니다. [한국 웹 폰트 선정 가이드](korean-web-typography.ko.md) · [스킬에 포함된 가이드](../plugins/genscaff/skills/genscaff/references/korean-web-typography.md)
+
+서점 수령 예약 카드에서 Quick은 기존 SUIT 파일과 CSS의 서체 이름을 일치시켰습니다. 별도 Chromium에서 화면 폭 3종, 기본 글자 크기 2종, 웹폰트 정상·차단을 조합해 확인했습니다. 12개 조건 모두 가격과 버튼이 온전히 표시됐고, 키보드로 수령일을 바꾼 뒤 원래 버튼에 초점이 돌아왔습니다. [버전별 평가 요약](../evals/baselines/v2.6.5.json)
+
 ## 2.6.0
 
 2026년 12월 2일. Standard는 같은 사실, 원본 이미지, 조작과 시작 상태를 두 디자인에 적용합니다. 좌석 요금 비교, 배송 예외 처리, 예약 수정 예시를 제공하며 잘못 입력한 값을 고치거나 수정을 취소한 뒤의 상태와 초점까지 확인합니다. [화면 비교 예시](../examples/uiux-calibration/README.md)

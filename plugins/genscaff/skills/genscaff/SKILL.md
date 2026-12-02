@@ -62,7 +62,7 @@ For user-facing Korean sentences, default to professional 존댓말 (`-합니다
 
 ## Reference routing
 
-Read only the references that apply. For Quick, use the affected loading boundary, an explicit slop review, or the item-imagery section when the edit changes visual identification.
+Read only the references that apply. In Quick, keep loading, imagery, typography, and explicitly requested slop reviews local to the edited surface.
 
 | Condition | Read directly |
 | --- | --- |
@@ -72,6 +72,7 @@ Read only the references that apply. For Quick, use the affected loading boundar
 | Standard task classification or legacy page type | `references/task-type-craft-router.md` |
 | Product or interactive flow | `references/product-specificity-and-action-gate.md` |
 | Visual direction is open | `references/ui-craft-guidelines.md` |
+| Choosing type for a new Korean UI, or changing Hangul typography, mixed-script alignment, or font fallback in an existing component | [Korean web typography](references/korean-web-typography.md) |
 | People choose a work or material by its poster, cover, or swatch, including a local thumbnail edit | [Recognizable item imagery](references/ui-craft-guidelines.md#recognizable-item-imagery) |
 | New landing/page/surface, major redesign, aesthetic inspiration conversion, or user-reported generic/bland/AI-looking/template-like/slop output: read before layout/copy decisions, then reuse at render and flow review | `references/anti-slop.md` |
 | Product editorial | `references/craft-product-editorial.md` |

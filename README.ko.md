@@ -6,7 +6,7 @@
 
 Genscaff는 브라우저 프런트엔드를 만들고 개선하며 검증하는 Codex 플러그인입니다. 명시적으로 호출하면 요구사항을 반응형 UI와 실제 작동하는 상호작용으로 구현합니다.
 
-**2.6.0 변경점.** Standard는 같은 콘텐츠와 조작으로 두 레이아웃을 비교합니다. 작품이나 재질을 보고 고르는 목록에서는 실제 썸네일 크기로 품목을 구별할 수 있는지, 이미지가 늦게 뜨거나 깨져도 모바일 가격과 선택 버튼이 제자리에 있는지 확인합니다. [버전 이력](docs/version-history.ko.md#260) · [썸네일 예시](plugins/genscaff/skills/genscaff/assets/calibration/item-thumbnails.webp)
+**2.6.5 변경점.** 한글 화면의 실제 제목·가격·버튼 문구로 서체를 비교합니다. 글자를 키우거나 웹폰트 로드에 실패했을 때도 금액과 버튼을 온전히 읽고 누를 수 있는지 확인합니다. [한국 웹 폰트 선정 가이드](docs/korean-web-typography.ko.md) · [서체 3종 조판 견본](plugins/genscaff/skills/genscaff/assets/calibration/korean-type-specimen.webp)
 
 ## 주요 원칙
 
@@ -24,7 +24,7 @@ codex plugin marketplace add gloz9102/genscaff --ref main
 codex plugin add genscaff@genscaff-public
 ```
 
-2.6.0을 지정해 설치하려면 첫 번째 명령에서 `--ref v2.6.0`을 사용합니다.
+2.6.5를 지정해 설치하려면 첫 번째 명령에서 `--ref v2.6.5`를 사용합니다.
 
 Codex를 다시 시작하거나 새 작업을 열어 주세요. 두 스킬 모두 암묵적으로 호출되지 않습니다.
 
@@ -81,6 +81,7 @@ Standard는 기본적으로 디자인 두 방향을 비교하고 사용자의 �
 | 문서 | 내용 |
 |---|---|
 | [상세 사용 및 검증 기준](docs/workflow-details.ko.md) | 디자인 선택, 보존, 분류, 검증 근거, 실행 환경과 권한 |
+| [한국 웹 폰트 선정 가이드](docs/korean-web-typography.ko.md) | 실제 서비스의 서체, 본문·제목·가격별 선정 기준과 렌더링 견본 |
 | [개발 및 검증 안내](docs/development.ko.md) | 저장소 구조, 테스트, 평가 하네스, 배포 패키지 |
 | [버전 변경과 평가 이력](docs/version-history.ko.md) | 버전별 변경, 내부 구조 개편, 과거 평가 한계 |
 | [이전 Quick 예시](docs/v2.2-quick-examples.ko.md) | 대시보드와 랜딩페이지 샘플 |
